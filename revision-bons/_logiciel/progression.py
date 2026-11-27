@@ -120,6 +120,7 @@ def bon_depuis_json(tache: dict, entrees: list[dict], cfg: dict) -> Bon:
         type_bon=_libelle(tache.get("type")),
         lieu=f"{(tache.get('client') or {}).get('id', '')}/{(tache.get('location') or {}).get('id', '')}",
         lieu_libelle=" – ".join(x for x in (_libelle(tache.get("client")), _libelle(tache.get("location"))) if x),
+        assigne=_libelle(tache.get("humanResource")),
         demande="\n".join(x for x in (tache.get("summary") or "", tache.get("description") or "") if x.strip()),
     )
 

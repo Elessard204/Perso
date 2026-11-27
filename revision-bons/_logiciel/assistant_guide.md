@@ -106,6 +106,13 @@ notes internes restent pour le bureau.
   « heures non facturées », « transport manquant » ni rabais.
 - Bon à 0 $ (toutes les lignes à 0 $, ex. ménage au forfait Immoblox refacturé par la comptabilité) : aucune
   correction ni alerte de facturation.
+- Bon d'un responsable des achats (liste dans Règles, ex. Hugo) sans heure inscrite : pas bloqué. Ce sont
+  surtout des commandes de fournisseurs par les concierges, des achats des gestionnaires pour les immeubles, ou
+  un sous-traitant externe à bon prix; dans ce dernier cas, Hugo inscrit lui-même le transport et le refacture
+  comme s'il avait fait le travail. La facture du fournisseur suit les règles du matériel acheté.
+- Arrondi au 0,25 h supérieur quand on dépasse de 1 à 4 minutes : Hugo en décide au cas par cas (rendement du
+  technicien par rapport au mandat, budget du client). L'outil arrondit toujours au quart supérieur; Hugo
+  ajuste la ligne à la main s'il ne veut pas aller chercher ces quelques dollars.
 
 ### Rentabilité
 L'outil estime la marge de chaque bon : revenu facturé contre le coût du temps des techniciens (taux de base

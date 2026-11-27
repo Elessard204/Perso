@@ -39,6 +39,7 @@ class Regles:
     km_debut_reference: date = date(2026, 11, 8)        # dimanche : début d'une période de paie
     salaire_fixe: list = field(default_factory=list)    # techniciens à salaire fixe : route jamais refacturée
     produits_forfait: list = field(default_factory=list)  # produits forfaitaires (ex. bacs) : heures non facturées
+    responsables_achats: list = field(default_factory=list)  # bons assignés à ces personnes : achats, sans heures attendues
     seuil_rabais: float = 50.0                          # écart signalé entre le temps inscrit et le facturé ($)
 
     @property
@@ -75,6 +76,7 @@ def charger_regles(chemin: Path) -> Regles:
         km_debut_reference=date.fromisoformat(str(d.get("kilometrage", {}).get("debut_reference", "2026-11-08"))),
         salaire_fixe=[str(x) for x in d["transports"].get("salaire_fixe", [])],
         produits_forfait=[str(x) for x in d.get("forfaits", {}).get("produits", [])],
+        responsables_achats=[str(x) for x in d.get("achats", {}).get("responsables", [])],
         seuil_rabais=float(g.get("seuil_rabais", 50.0)),
     )
 
@@ -229,8 +231,12 @@ def garde_fou_achat(achat: str, nb_factures: int, en_inventaire: bool = False) -
     return []
 
 
-def garde_fous_temps(entrees: list[EntreeTemps], r: Regles) -> list[Alerte]:
+def garde_fous_temps(entrees: list[EntreeTemps], r: Regles, assigne: str = "") -> list[Alerte]:
     if not entrees:
+        # Bon assigné à un responsable des achats (Hugo) : commande de fournisseur, achat d'un gestionnaire ou
+        # sous-traitant externe dont le transport est inscrit à la main. Aucune heure n'est attendue.
+        if assigne.strip().lower() in {n.strip().lower() for n in r.responsables_achats if n.strip()}:
+            return []
         return [Alerte("sans_heures", "Aucune heure inscrite sur ce bon.", bloquante=True)]
     par_jour: dict[tuple[str, date | None], float] = defaultdict(float)
     for e in entrees:

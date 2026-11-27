@@ -305,6 +305,8 @@ dialog#assistant { margin: 0 0 0 auto; width: min(500px, 100vw); max-width: 100v
       <p class="note">Une ligne de main-d'œuvre modifiée à la main (journées fusionnées, rabais) n'est plus touchée par l'outil : il compare plutôt la valeur totale du bon à celle du temps inscrit.</p>
       <div class="champ"><label for="r-forfaits">Produits au forfait (séparés par des virgules, tels qu'écrits dans Progression)</label><input id="r-forfaits" name="produits_forfait">
         <small>Un bon qui contient l'un de ces produits (ex. sortie des bacs à 95 $ par semaine) est facturé au forfait : ses heures non facturées ne sont pas signalées.</small></div>
+      <div class="champ"><label for="r-achats">Responsables des achats (séparés par des virgules, tels qu'écrits dans Progression)</label><input id="r-achats" name="responsables_achats">
+        <small>Un bon assigné à l'une de ces personnes sans heure inscrite (commande de fournisseur, achat d'un gestionnaire, sous-traitant dont le transport est inscrit à la main) n'est pas bloqué.</small></div>
       <p class="note">Un bon dont toutes les lignes sont à 0 $ (ex. ménage au forfait facturé par la comptabilité) est joint pour information : l'outil ne corrige ni ne signale sa facturation.</p>
     </section>
     <section class="carte">
@@ -752,6 +754,7 @@ async function chargerRegles() {
     $("r-das").value = String(r.charges_das).replace(".", ","); $("r-vacances").value = String(r.charges_vacances).replace(".", ",");
     $("r-feries").value = String(r.charges_feries).replace(".", ",");
     $("r-forfaits").value = (r.produits_forfait || []).join(", ");
+    $("r-achats").value = (r.responsables_achats || []).join(", ");
     $("r-seuil-rabais").value = String(r.seuil_rabais).replace(".", ",");
     const fixes = r.salaire_fixe || [];
     $("r-couts").innerHTML = "";
@@ -815,7 +818,8 @@ $("enregistrer-regles").addEventListener("click", async () => {
     transport_max_minutes: $("r-transport-max").value, marge_minimum: $("r-marge-min").value,
     cout_horaire_defaut: $("r-cout-defaut").value, charges_das: $("r-das").value,
     charges_vacances: $("r-vacances").value, charges_feries: $("r-feries").value, couts_techniciens: coutsSaisis(),
-    seuil_rabais: $("r-seuil-rabais").value, salaire_fixe: salaireFixeSaisi(), produits_forfait: $("r-forfaits").value };
+    seuil_rabais: $("r-seuil-rabais").value, salaire_fixe: salaireFixeSaisi(), produits_forfait: $("r-forfaits").value,
+    responsables_achats: $("r-achats").value };
   try { await api("/regles", valeurs); await chargerRegles(); message("message-regles", "Règles enregistrées.", true); }
   catch (e) { message("message-regles", e.message); }
 });

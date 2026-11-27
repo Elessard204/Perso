@@ -1,3 +1,4 @@
+import dataclasses
 from datetime import timedelta
 from pathlib import Path
 
@@ -199,3 +200,12 @@ def test_reponses_sans_achat_du_terrain():
     from regles import garde_fou_achat
     for reponse in ("S/o", "S/0", "s/o.", "Nou", "Non.", "N/A", "aucun achat", "Pas d'achat"):
         assert garde_fou_achat(reponse, 0) == [], reponse
+
+
+def test_bon_d_achat_du_responsable_sans_heures_non_bloque():
+    # Hugo, 20 nov. : la plupart des bons à son nom sont des commandes de fournisseurs, sans aucune heure.
+    r = dataclasses.replace(R, responsables_achats=["Hugo Sanschagrin"])
+    assert garde_fous_temps([], r, "Hugo Sanschagrin") == []
+    assert garde_fous_temps([], r, "hugo sanschagrin ") == []
+    a, = garde_fous_temps([], r, "Karl Grenier")
+    assert (a.code, a.bloquante) == ("sans_heures", True)

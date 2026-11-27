@@ -95,6 +95,7 @@ def contexte_regles(r) -> str:
         f"- Taux par défaut de Progression (seul corrigé automatiquement) : celui du type « {r.tarif_progression} ».",
         f"- Techniciens à salaire fixe : {', '.join(r.salaire_fixe) or 'aucun'}.",
         f"- Produits au forfait : {', '.join(r.produits_forfait) or 'aucun'}.",
+        f"- Responsables des achats (bon sans heure non bloqué) : {', '.join(r.responsables_achats) or 'aucun'}.",
         f"- Seuil de rabais : {_n(r.seuil_rabais)} $. Marge minimale : {_n(round(r.marge_minimum * 100, 2))} %.",
         f"- Garde-fous des factures : écart de {_n(r.ecart_sous_total)} $ avec le sous-total, "
         f"{r.jours_max_facture} jours au plus, ligne de {_n(r.montant_max_ligne)} $ au plus; "

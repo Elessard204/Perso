@@ -49,7 +49,7 @@ def analyser_bon(bon: Bon, progression, client, cfg: dict, r: Regles, journal, c
     if fichier.exists():
         return proposition_depuis_dict(json.loads(fichier.read_text(encoding="utf-8")))
 
-    alertes = garde_fous_temps(bon.entrees, r)
+    alertes = garde_fous_temps(bon.entrees, r, bon.assigne)
     lignes, origine, alertes_heures = ajuster_heures_transport(bon, r)
     alertes += alertes_heures
 

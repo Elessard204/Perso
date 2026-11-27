@@ -844,6 +844,8 @@ class Application:
         couts = self._couts_techniciens(valeurs.get("couts_techniciens"), actuelles["couts_techniciens"])
         salaire_fixe = self._liste_noms(valeurs.get("salaire_fixe"), actuelles["salaire_fixe"], "techniciens à salaire fixe")
         produits = self._liste_noms(valeurs.get("produits_forfait"), actuelles["produits_forfait"], "produits au forfait")
+        achats = self._liste_noms(valeurs.get("responsables_achats"), actuelles.get("responsables_achats", []),
+                                  "responsables des achats")
         if nouvelles["regle_transports"] not in REGLES_TRANSPORTS:
             raise ErreurDemande("Règle des transports inconnue.")
         # On repart du fichier actuel : les sections que la page ne modifie pas (tarifs) sont conservées.
@@ -853,6 +855,7 @@ class Application:
         donnees.setdefault("couts", {})["techniciens"] = couts
         donnees.setdefault("transports", {})["salaire_fixe"] = salaire_fixe
         donnees.setdefault("forfaits", {})["produits"] = produits
+        donnees.setdefault("achats", {})["responsables"] = achats
         contenu = "# Règles appliquées à chaque bon de service. Modifiables dans l'onglet Règles.\n"
         contenu += f"# Dernière modification : {self.personne}\n" + toml_texte(donnees)
         self.chemin_regles.write_text(contenu, encoding="utf-8")

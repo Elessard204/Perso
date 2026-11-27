@@ -85,6 +85,7 @@ class Bon:
     lieu: str = ""  # « client/location » : sert à repérer un transport en double dans le même immeuble
     lieu_libelle: str = ""
     demande: str = ""  # sommaire et description rédigés au départ (contexte pour la réécriture)
+    assigne: str = ""  # personne à qui le bon est assigné dans Progression (« humanResource » de la tâche)
 
 
 @dataclass
