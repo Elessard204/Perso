@@ -9,6 +9,7 @@ champ_achat = "properties.info.achat" # champ « Achat » rempli par le technici
 produit_transport = ""        # code du produit transport (spec 9.4)
 produit_materiel = "Matériel acheté"   # produit utilisé par Hugo pour le matériel refacturé
 ecriture_validee = false      # passe à true seulement après l'essai sur un bon de test
+base_sandbox = "https://sandbox01.progressionlive.com/server/rest"   # copie de test (« Essai sandbox.bat »), jusqu'au 2026-12-26
 
 [claude]
 modele = "claude-opus-5-5"

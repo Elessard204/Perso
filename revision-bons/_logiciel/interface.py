@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import tomllib
+import urllib.parse
 import webbrowser
 from dataclasses import asdict
 from datetime import date, timedelta
@@ -165,14 +166,23 @@ class Application:
     """État de la séance de révision. Indépendant du HTTP pour pouvoir le tester."""
 
     def __init__(self, logiciel: Path, demo: bool, personne: str, donnees: Path | None = None,
-                 chemin_regles: Path | None = None):
+                 chemin_regles: Path | None = None, sandbox: bool = False):
         self.logiciel = Path(logiciel)
         self.demo = demo
+        self.sandbox = sandbox and not demo
         self.personne = personne
         self.donnees = Path(donnees) if donnees else (
-            self.logiciel / "demo" / "sortie" if demo else self.logiciel)
+            self.logiciel / "demo" / "sortie" if demo else self.logiciel / "sandbox" if self.sandbox else self.logiciel)
         self.chemin_regles = Path(chemin_regles) if chemin_regles else self.logiciel / "regles.toml"
         self.cfg = tomllib.loads((self.logiciel / "config.toml").read_text(encoding="utf-8"))
+        if self.sandbox:
+            # Essai sandbox : la copie de test de Progression, avec sa propre clé. L'écriture n'y est permise que
+            # parce que l'adresse est celle de la sandbox; cache, journaux et kilométrage restent à part.
+            base = str(self.cfg["progression"].get("base_sandbox") or "")
+            if urllib.parse.urlparse(base).hostname is None or "sandbox" not in urllib.parse.urlparse(base).hostname:
+                raise SystemExit("Adresse de la sandbox absente ou invalide dans config.toml (base_sandbox).")
+            self.cfg["progression"] = {**self.cfg["progression"], "base": base, "ecriture_validee": True}
+        self.cle_progression = "progression_sandbox" if self.sandbox else "progression"
         self.journal = Journal(self.donnees / "journal", personne)
         self.questions = Journal(self.donnees / "questions", personne)   # questions posées à Jarvis
         self.recommandations = Journal(self.donnees / "recommandations", personne)   # journal d'améliorations
@@ -197,6 +207,7 @@ class Application:
                 self._services = (FausseProgression(self.cfg["progression"]), FauxClaude())
             else:
                 c = cles.lire()
+                c["progression"] = c.get(self.cle_progression, "")
                 if not c.get("progression") or not c.get("claude"):
                     raise ErreurDemande("Clés manquantes : les inscrire dans l'onglet Règles, section Connexions.")
                 self._services = (
@@ -329,11 +340,18 @@ class Application:
         return ecrire_xlsx({"Améliorations": lignes}), f"Améliorations - Révision des bons - {date.today().isoformat()}.xlsx"
 
     def etat(self) -> dict:
-        return {"demo": self.demo, "personne": self.personne, "cles": cles.etat(),
+        etat_cles = cles.etat()
+        etat_cles["progression"] = etat_cles.pop("progression_sandbox", False) if self.sandbox else etat_cles["progression"]
+        etat_cles.pop("progression_sandbox", None)
+        return {"demo": self.demo, "sandbox": self.sandbox, "personne": self.personne, "cles": etat_cles,
                 "mode_reel_permis": bool(self.cfg["progression"].get("ecriture_validee")) and not self.demo}
 
     def enregistrer_cles(self, progression: str | None, claude: str | None, google: str | None = None) -> dict:
-        cles.ecrire(progression or None, claude or None, google or None)
+        if self.sandbox:   # en essai sandbox, la clé Progression inscrite est celle de la sandbox
+            cles.ecrire_une("progression_sandbox", progression or None)
+            cles.ecrire(None, claude or None, google or None)
+        else:
+            cles.ecrire(progression or None, claude or None, google or None)
         self._services = None
         self._km = None
         return self.etat()
@@ -353,7 +371,7 @@ class Application:
         if self._km is None:
             # Les fichiers de période contiennent les codes postaux : en mode réel, dans le profil Windows
             # (comme techniciens.json), jamais dans le dossier partagé.
-            dossier = self.donnees / "kilometrage" if self.demo else profil.dossier() / "kilometrage"
+            dossier = self.donnees / "kilometrage" if self.demo or self.sandbox else profil.dossier() / "kilometrage"
             self._km = Kilometrage(_Paresseux(lambda: self.services()[0]), _Paresseux(self.cartes),
                                    _Paresseux(lambda: self.services()[1]), self.cfg["claude"],
                                    dossier, self.journal)
@@ -1059,7 +1077,7 @@ def surveiller(serveur: ThreadingHTTPServer, app: Application) -> None:
 if __name__ == "__main__":
     demo = "--demo" in sys.argv
     personne = nom_personne(os.environ.get("USERNAME") or os.environ.get("USER") or "poste")
-    app = Application(ICI, demo=demo, personne=personne)
+    app = Application(ICI, demo=demo, personne=personne, sandbox="--sandbox" in sys.argv)
     serveur = Serveur(("127.0.0.1", 0), creer_gestionnaire(app))
     adresse = f"http://127.0.0.1:{serveur.server_address[1]}/"
     if "--sans-arret" not in sys.argv:
@@ -1068,6 +1086,7 @@ if __name__ == "__main__":
         webbrowser.open(adresse)
     if not demo:
         threading.Thread(target=precharger_sdk, daemon=True).start()
-    print(f"Révision des bons ouverte dans le navigateur : {adresse}" + (" (démo)" if demo else ""))
+    print(f"Révision des bons ouverte dans le navigateur : {adresse}" + (" (démo)" if demo else "")
+          + (" (ESSAI SANDBOX : copie de test de Progression)" if app.sandbox else ""))
     print("Cette fenêtre se ferme toute seule quelques minutes après la fermeture de la page.")
     serveur.serve_forever()

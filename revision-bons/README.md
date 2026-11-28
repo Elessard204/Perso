@@ -13,6 +13,7 @@ Design : `docs/superpowers/specs/2026-11-10-revision-bons-design.md` (règles et
 
 Double-cliquer sur `Révision des bons.bat` (même Python portable que les autres outils Progim). Pour essayer
 sans clé ni réseau : `Essai (démo).bat`, ou `python _logiciel/interface.py --demo`.
+Essai d'écriture dans la copie de test de Progression (`base_sandbox` dans `config.toml`) : `Essai sandbox.bat`, ou `--sandbox`. Clé Progression, cache, journaux et kilométrage à part (`_logiciel/sandbox/`); écriture permise seulement vers une adresse « sandbox ».
 
 **L'outil n'écrit jamais rien sans approbation.** Le mode simulation est le mode par défaut. L'écriture réelle
 reste verrouillée tant que `ecriture_validee = false` dans `_logiciel/config.toml`. On la déverrouille seulement

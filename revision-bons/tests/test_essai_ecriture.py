@@ -92,3 +92,15 @@ def test_properties_conservees():
     assert essai_ecriture(FausseProgression(), 1001, CLIENT_TEST, cfg)["valide"] is True
     r = essai_ecriture(FausseProgression(comportement="ecrase_properties"), 1001, CLIENT_TEST, cfg)
     assert r["valide"] is False and "properties" in r["message"]
+
+
+def test_essai_sandbox_accepte_un_vrai_bon_de_la_copie():
+    cfg = {**CFG, "base": "https://sandbox01.progressionlive.com/server/rest"}
+    r = essai_ecriture(FausseProgression(), 1001, None, cfg, sandbox=True)
+    assert r["valide"]
+
+
+def test_essai_sandbox_refuse_une_autre_adresse():
+    cfg = {**CFG, "base": "https://progim.progressionlive.com/server/rest"}
+    with pytest.raises(ValueError, match="sandbox"):
+        essai_ecriture(FausseProgression(), 1001, None, cfg, sandbox=True)

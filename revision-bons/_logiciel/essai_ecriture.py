@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import sys
 import tomllib
+import urllib.parse
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -31,11 +32,16 @@ def _items(tache: dict) -> list[dict]:
     return (tache.get("itemList") or {}).get("items") or []
 
 
-def essai_ecriture(prog, bon_id: int, client_test: str, cfg: dict) -> dict:
-    """Écrit sur le bon de test exactement comme l'outil le fera, puis vérifie tout ce qui a changé."""
+def essai_ecriture(prog, bon_id: int, client_test: str | None, cfg: dict, sandbox: bool = False) -> dict:
+    """Écrit sur le bon de test exactement comme l'outil le fera, puis vérifie tout ce qui a changé.
+
+    Dans la sandbox (copie de test de tout le compte), n'importe quel bon peut servir; ailleurs, seulement un bon
+    du client fictif."""
+    if sandbox and "sandbox" not in (urllib.parse.urlparse(str(cfg.get("base") or "")).hostname or ""):
+        raise ValueError("Essai sandbox refusé : l'adresse configurée n'est pas celle de la sandbox.")
     avant = prog.tache_brute(bon_id)
     client = ((avant.get("client") or {}).get("label") or "").strip()
-    if client != client_test.strip():
+    if not sandbox and client != (client_test or "").strip():
         raise ValueError(f"Le bon {bon_id} appartient à « {client} », pas au client de test : essai refusé.")
     bon = bon_depuis_json(avant, [], cfg)
     lignes = [replace(l) for l in bon.lignes]
@@ -89,15 +95,22 @@ def essai_ecriture(prog, bon_id: int, client_test: str, cfg: dict) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bon", type=int, required=True)
-    parser.add_argument("--client-test", required=True)
+    parser.add_argument("--client-test", help="nom exact du client fictif (obligatoire hors sandbox)")
+    parser.add_argument("--sandbox", action="store_true", help="écrire dans la copie de test (base_sandbox)")
     args = parser.parse_args()
-    cle = cles.lire().get("progression")
-    if not cle:
-        print(f"Aucune clé Progression dans {cles.fichier()}.")
-        return 1
     cfg = tomllib.loads((ICI / "config.toml").read_text(encoding="utf-8"))["progression"]
+    if args.sandbox:
+        cfg = {**cfg, "base": cfg["base_sandbox"]}
+    elif not args.client_test:
+        print("Hors sandbox, --client-test est obligatoire.")
+        return 1
+    cle = cles.lire().get("progression_sandbox" if args.sandbox else "progression")
+    if not cle:
+        print(f"Aucune clé Progression{' (sandbox)' if args.sandbox else ''} dans {cles.fichier()}.")
+        return 1
     try:
-        resultat = essai_ecriture(Progression(cle, cfg["base"], cfg=cfg), args.bon, args.client_test, cfg)
+        resultat = essai_ecriture(Progression(cle, cfg["base"], cfg=cfg), args.bon, args.client_test, cfg,
+                                  sandbox=args.sandbox)
     except (ValueError, ErreurProgression) as e:
         print(e)
         return 1

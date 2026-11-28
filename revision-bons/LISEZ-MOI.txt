@@ -2,6 +2,8 @@ RÉVISION DES BONS DE SERVICE – mode d'emploi
 
 Double-cliquer sur « Révision des bons.bat ». L'outil s'ouvre dans le navigateur.
 Pour essayer sans toucher à Progression : « Essai (démo).bat » (bons fictifs).
+Pour l'essai d'écriture dans la copie de test de Progression (jusqu'au 26 décembre 2026) : « Essai sandbox.bat ».
+La sandbox a sa propre clé Progression : l'inscrire dans Règles, section Connexions, une fois l'outil ouvert en essai sandbox.
 
 AVANT D'ANALYSER : cliquer « Facturer » dans l'onglet Feuille de temps de chaque bon
 dans Progression. Sinon l'outil bloque le bon.

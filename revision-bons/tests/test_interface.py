@@ -623,3 +623,23 @@ def test_reanalyser_seulement_les_bons_demandes(site, monkeypatch):
     site("/analyser", {"bon_ids": ids, "forcer_ids": [ids[0]]})
     attendre(site)
     assert effaces == [ids[0]]
+
+
+def test_essai_sandbox_branche_sur_la_copie_de_test(tmp_path, monkeypatch):
+    # Essai sandbox : adresse de la copie, écriture permise là seulement, clé et données à part.
+    import cles
+    monkeypatch.setenv("APPDATA", str(tmp_path / "profil"))
+    cles.ecrire("cle-prod", "cle-claude")
+    app = Application(LOGICIEL, demo=False, personne="hugo", sandbox=True, donnees=tmp_path / "sandbox")
+    assert "sandbox01.progressionlive.com" in app.cfg["progression"]["base"]
+    etat = app.etat()
+    assert etat["sandbox"] is True and etat["mode_reel_permis"] is True
+    assert etat["cles"]["progression"] is False          # la clé de production ne sert pas à la sandbox
+    app.enregistrer_cles("cle-sandbox", None)
+    assert cles.lire()["progression"] == "cle-prod" and cles.lire()["progression_sandbox"] == "cle-sandbox"
+    assert app.etat()["cles"]["progression"] is True
+    # La vraie base reste verrouillée tant que l'essai n'est pas validé.
+    reel = Application(LOGICIEL, demo=False, personne="hugo", donnees=tmp_path / "reel")
+    assert "sandbox" not in reel.cfg["progression"]["base"] and reel.etat()["mode_reel_permis"] is False
+    assert Application(LOGICIEL, demo=False, personne="hugo").donnees == LOGICIEL
+    assert Application(LOGICIEL, demo=False, personne="hugo", sandbox=True).donnees == LOGICIEL / "sandbox"

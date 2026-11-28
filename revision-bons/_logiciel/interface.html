@@ -66,6 +66,7 @@ button:disabled { color: var(--pale); cursor: default; background: var(--surface
 .pastille.bloque, .pastille.non { color: var(--bloque); background: var(--bloque-pale); }
 .pastille.a_analyser { color: var(--info); background: var(--info-pale); }
 .demo { background: var(--avert-pale); color: var(--avert); font-weight: 700; font-size: 13px; padding: 6px 24px; text-align: center; }
+.demo.sandbox { background: var(--info-pale); color: var(--info); }
 .outils { background: var(--surface); border: 1px solid var(--ligne); border-radius: var(--rayon-carte); padding: 12px 14px; }
 .barre { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .barre .espace { flex: 1; }
@@ -204,6 +205,7 @@ dialog#assistant { margin: 0 0 0 auto; width: min(500px, 100vw); max-width: 100v
   <span class="note" id="qui"></span>
 </div></div>
 <div class="demo" id="bandeau-demo" hidden>Mode démo : bons fictifs, rien n'est lu ni écrit dans Progression.</div>
+<div class="demo sandbox" id="bandeau-sandbox" hidden>Essai sandbox : l'outil lit et écrit dans la copie de test de Progression (sandbox01), jamais dans la vraie base. La clé Progression de la sandbox s'inscrit dans Règles, section Connexions.</div>
 <div class="entete"><div class="entete-contenu">
   <nav class="onglets" aria-label="Sections">
     <button type="button" data-vue="reviser" aria-selected="true">À réviser</button>
@@ -1223,6 +1225,11 @@ $("proposer-amelioration").addEventListener("click", () => { ouvrirAssistant(); 
   try {
     etat = await api("/etat");
     $("bandeau-demo").hidden = !etat.demo;
+    $("bandeau-sandbox").hidden = !etat.sandbox;
+    if (etat.sandbox) {
+      document.title = "Essai sandbox – Révision des bons";
+      $("mode").querySelector('option[value="reel"]').textContent = "Écrire dans la sandbox (copie de test)";
+    }
     $("qui").textContent = etat.personne;
     if (!etat.mode_reel_permis) {
       const option = $("mode").querySelector('option[value="reel"]');
