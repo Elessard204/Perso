@@ -1,0 +1,475 @@
+{
+  "_note": "Valeurs par défaut de l'analyste d'acquisition 2L. Chaque valeur porte sa source et sa date. Un dossier peut surcharger n'importe quelle valeur dans le champ « regles » de son analyse.json.",
+  "depenses": {
+    "entretien_par_porte": {
+      "valeur": 700,
+      "source": "Barème SCHL 2026 (classeurs de septembre 2026)",
+      "date": "2026-09-14"
+    },
+    "conciergerie_par_porte": {
+      "valeur": 400,
+      "source": "Barème SCHL 2026 (classeurs de septembre 2026)",
+      "date": "2026-09-14"
+    },
+    "fonds_remplacement_par_porte": {
+      "valeur": 190,
+      "source": "Pro forma Équinox Capital, juillet 2026",
+      "date": "2026-09-14"
+    },
+    "gestion_pct_rbe": {
+      "valeur": 0.05,
+      "source": "Barème SCHL 2026 (classeurs de septembre 2026)",
+      "date": "2026-09-14"
+    },
+    "autres_pct_rbe": {
+      "valeur": 0.01,
+      "source": "Barème SCHL 2026 (classeurs de septembre 2026)",
+      "date": "2026-09-14"
+    },
+    "vacance": {
+      "valeur": 0.03,
+      "source": "Norme SCHL",
+      "date": "2026-09-14"
+    }
+  },
+  "projet": {
+    "frais_transaction_par_porte": {
+      "valeur": 1000,
+      "source": "Classeurs de septembre 2026 : notaire, inspection, arpenteur, environnemental, juridique",
+      "date": "2026-09-14"
+    },
+    "courtage_pct": {
+      "valeur": 0.01,
+      "source": "Classeurs de septembre 2026",
+      "date": "2026-09-14"
+    },
+    "facteur_negociation_mois": {
+      "valeur": 36,
+      "source": "Classeurs de septembre 2026 : rachats de bail et indemnités",
+      "date": "2026-09-14"
+    },
+    "delai_location_mois": {
+      "valeur": 2,
+      "source": "Hypothèse Claude, à confirmer",
+      "date": "2026-09-14"
+    }
+  },
+  "projection": {
+    "indexation_revenus": {
+      "valeur": 0.03,
+      "source": "Classeurs de septembre 2026",
+      "date": "2026-09-14"
+    },
+    "inflation_depenses": {
+      "valeur": 0.03,
+      "source": "Convention du projet (CONTEXTE_PROJET.md, juillet 2026)",
+      "date": "2026-09-14"
+    },
+    "frais_vente": {
+      "valeur": 0.03,
+      "source": "Cruncher 2L, juillet 2026",
+      "date": "2026-09-14"
+    },
+    "horizon_detention_ans": {
+      "valeur": 5,
+      "source": "Cruncher 2L, juillet 2026",
+      "date": "2026-09-14"
+    }
+  },
+  "financement": {
+    "programmes": {
+      "aph_100": {
+        "nom": {
+          "valeur": "APH Select 100 points",
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "rpv": {
+          "valeur": 0.95,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "taux_test": {
+          "valeur": 0.038,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "taux_reel": {
+          "valeur": 0.0425,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "amortissement_ans": {
+          "valeur": 40,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "rcd_min": {
+          "valeur": 1.1,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "prime": {
+          "valeur": 0.0467,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        }
+      },
+      "aph_70": {
+        "nom": {
+          "valeur": "APH Select 70 points",
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "rpv": {
+          "valeur": 0.95,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "taux_test": {
+          "valeur": 0.038,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "taux_reel": {
+          "valeur": 0.0425,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "amortissement_ans": {
+          "valeur": 40,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "rcd_min": {
+          "valeur": 1.1,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "prime": {
+          "valeur": 0.0467,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        }
+      },
+      "aph_50": {
+        "nom": {
+          "valeur": "APH Select 50 points",
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "rpv": {
+          "valeur": 0.85,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "taux_test": {
+          "valeur": 0.038,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "taux_reel": {
+          "valeur": 0.0425,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "amortissement_ans": {
+          "valeur": 40,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "rcd_min": {
+          "valeur": 1.1,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "prime": {
+          "valeur": 0.0467,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        }
+      },
+      "schl_standard": {
+        "nom": {
+          "valeur": "SCHL standard",
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "rpv": {
+          "valeur": 0.85,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "taux_test": {
+          "valeur": 0.038,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "taux_reel": {
+          "valeur": 0.0425,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "amortissement_ans": {
+          "valeur": 40,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "rcd_min": {
+          "valeur": 1.1,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        },
+        "prime": {
+          "valeur": 0.0467,
+          "source": "Pro forma Équinox Capital, juillet 2026",
+          "date": "2026-09-14"
+        }
+      },
+      "conventionnel": {
+        "nom": {
+          "valeur": "Conventionnel",
+          "source": "Hypothèse Claude, à confirmer avec le courtier",
+          "date": "2026-09-14"
+        },
+        "rpv": {
+          "valeur": 0.75,
+          "source": "Hypothèse Claude, à confirmer avec le courtier",
+          "date": "2026-09-14"
+        },
+        "taux_test": {
+          "valeur": 0.055,
+          "source": "Hypothèse Claude, à confirmer avec le courtier",
+          "date": "2026-09-14"
+        },
+        "taux_reel": {
+          "valeur": 0.055,
+          "source": "Hypothèse Claude, à confirmer avec le courtier",
+          "date": "2026-09-14"
+        },
+        "amortissement_ans": {
+          "valeur": 25,
+          "source": "Hypothèse Claude, à confirmer avec le courtier",
+          "date": "2026-09-14"
+        },
+        "rcd_min": {
+          "valeur": 1.2,
+          "source": "Hypothèse Claude, à confirmer avec le courtier",
+          "date": "2026-09-14"
+        },
+        "prime": {
+          "valeur": 0,
+          "source": "Hypothèse Claude, à confirmer avec le courtier",
+          "date": "2026-09-14"
+        }
+      }
+    }
+  },
+  "mutation": {
+    "montreal_2026": {
+      "nom": {
+        "valeur": "Montréal 2026",
+        "source": "montreal.ca, droits sur les mutations immobilières, mis à jour le 12 janvier 2026",
+        "date": "2026-01-12"
+      },
+      "plafonds": {
+        "valeur": [
+          62900,
+          315000,
+          552300,
+          1104700,
+          2136500,
+          3113000
+        ],
+        "source": "montreal.ca, droits sur les mutations immobilières, mis à jour le 12 janvier 2026",
+        "date": "2026-01-12"
+      },
+      "taux": {
+        "valeur": [
+          0.005,
+          0.01,
+          0.015,
+          0.02,
+          0.025,
+          0.035,
+          0.04
+        ],
+        "source": "montreal.ca, droits sur les mutations immobilières, mis à jour le 12 janvier 2026",
+        "date": "2026-01-12"
+      },
+      "facteur_comparatif": {
+        "valeur": 1,
+        "source": "montreal.ca, droits sur les mutations immobilières, mis à jour le 12 janvier 2026",
+        "date": "2026-01-12"
+      }
+    },
+    "palier_3": {
+      "nom": {
+        "valeur": "Municipalité avec palier à 3 %",
+        "source": "Cruncher 2L, juillet 2026 — à valider pour la municipalité",
+        "date": "2026-01-12"
+      },
+      "plafonds": {
+        "valeur": [
+          62900,
+          315000,
+          552300,
+          1104700,
+          2136500,
+          3113000
+        ],
+        "source": "Cruncher 2L, juillet 2026 — à valider pour la municipalité",
+        "date": "2026-01-12"
+      },
+      "taux": {
+        "valeur": [
+          0.005,
+          0.01,
+          0.015,
+          0.03,
+          0.03,
+          0.03,
+          0.03
+        ],
+        "source": "Cruncher 2L, juillet 2026 — à valider pour la municipalité",
+        "date": "2026-01-12"
+      },
+      "facteur_comparatif": {
+        "valeur": 1,
+        "source": "Cruncher 2L, juillet 2026 — à valider pour la municipalité",
+        "date": "2026-01-12"
+      }
+    },
+    "provincial": {
+      "nom": {
+        "valeur": "Barème provincial de base",
+        "source": "Loi concernant les droits sur les mutations immobilières — à valider pour la municipalité",
+        "date": "2026-01-12"
+      },
+      "plafonds": {
+        "valeur": [
+          62900,
+          315000,
+          552300,
+          1104700,
+          2136500,
+          3113000
+        ],
+        "source": "Loi concernant les droits sur les mutations immobilières — à valider pour la municipalité",
+        "date": "2026-01-12"
+      },
+      "taux": {
+        "valeur": [
+          0.005,
+          0.01,
+          0.015,
+          0.015,
+          0.015,
+          0.015,
+          0.015
+        ],
+        "source": "Loi concernant les droits sur les mutations immobilières — à valider pour la municipalité",
+        "date": "2026-01-12"
+      },
+      "facteur_comparatif": {
+        "valeur": 1,
+        "source": "Loi concernant les droits sur les mutations immobilières — à valider pour la municipalité",
+        "date": "2026-01-12"
+      }
+    }
+  },
+  "stress": {
+    "baisse_loyers": {
+      "valeur": 0.1,
+      "source": "Cruncher 2L, juillet 2026",
+      "date": "2026-09-14"
+    },
+    "vacance_crise": {
+      "valeur": 0.1,
+      "source": "Cruncher 2L, juillet 2026",
+      "date": "2026-09-14"
+    },
+    "hausse_taux": {
+      "valeur": 0.02,
+      "source": "Cruncher 2L, juillet 2026",
+      "date": "2026-09-14"
+    }
+  },
+  "reperes": {
+    "valeur_creee_min": {
+      "valeur": 0,
+      "source": "Proposition de Claude, 30 novembre 2026",
+      "date": "2026-11-30"
+    },
+    "rcd_refinancement_min": {
+      "valeur": 1.0,
+      "source": "Proposition de Claude, 30 novembre 2026",
+      "date": "2026-11-30"
+    },
+    "tri_min": {
+      "valeur": 0.15,
+      "source": "Proposition de Claude, 30 novembre 2026",
+      "date": "2026-11-30"
+    },
+    "multiple_min": {
+      "valeur": 2.0,
+      "source": "Cruncher 2L, juillet 2026",
+      "date": "2026-09-14"
+    }
+  },
+  "decision": {
+    "echelle_prix_etendue": {
+      "valeur": 0.2,
+      "source": "Hypothèse Claude, à confirmer",
+      "date": "2026-11-30"
+    },
+    "echelle_prix_pas": {
+      "valeur": 0.025,
+      "source": "Hypothèse Claude, à confirmer",
+      "date": "2026-11-30"
+    },
+    "marge_retrait": {
+      "valeur": 0.07,
+      "source": "Dossier Grande-Allée, juillet 2026",
+      "date": "2026-09-14"
+    },
+    "tga_sensibilite": {
+      "valeur": [
+        0.0375,
+        0.04,
+        0.0425,
+        0.045,
+        0.0475,
+        0.05
+      ],
+      "source": "Hypothèse Claude, à confirmer",
+      "date": "2026-11-30"
+    }
+  },
+  "score": {
+    "seuils_verdict": {
+      "valeur": [
+        78,
+        64,
+        50,
+        36
+      ],
+      "source": "Cruncher 2L, juillet 2026",
+      "date": "2026-09-14"
+    },
+    "max": {
+      "valeur": {
+        "prix": 25,
+        "potentiel": 20,
+        "rcd": 15,
+        "levier": 10,
+        "flux": 10,
+        "efficacite": 10,
+        "stress": 10,
+        "rendement": 10
+      },
+      "source": "Cruncher 2L, juillet 2026",
+      "date": "2026-09-14"
+    }
+  }
+}

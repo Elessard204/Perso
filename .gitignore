@@ -11,3 +11,8 @@ __pycache__/
 .env
 rapports-clients/parametres.json
 rapports-clients/_logiciel/python_portable.zip
+
+# Analyse d'acquisition
+analyse-acquisition/node_modules/
+resultats.json
+.superpowers/

@@ -1,0 +1,9 @@
+{
+  "name": "analyse-acquisition",
+  "version": "1.0.0",
+  "description": "Analyste d'acquisition 2L : moteur de calcul, rapport et présentations pour l'analyse d'immeubles multilogements au Québec.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" }
+}
