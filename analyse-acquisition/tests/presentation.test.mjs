@@ -53,6 +53,7 @@ test('version partenaires : contenu attendu', () => {
   assert.ok(t.includes('MARQUEUR_RISQUE'));
   assert.ok(t.includes(argent(res.prix_analyse)));
   assert.equal(pp.at(-1).blocs[0].texte, MISE_EN_GARDE);
+  assert.ok(pp.some((d) => d.titre === 'Risques') && pp.some((d) => d.titre === 'Tests de résistance'));
   assert.equal(MISE_EN_GARDE, 'Ce document présente des projections établies à partir d\'hypothèses. Il ne constitue ni une offre de valeurs mobilières ni une garantie de rendement. Les rendements passés ou projetés ne préjugent pas des résultats futurs. Document à faire valider par un conseiller juridique avant toute diffusion.');
   assert.ok(pp.some((d) => /rendement/i.test(d.titre)));
   assert.ok(pp.some((d) => /structure/i.test(d.titre)));

@@ -35,11 +35,12 @@ test('phase transitoire : intérêts seulement, travaux déboursés au mois 6', 
   assert.equal(A.mensuel.capital[3], 0);
 });
 
-test('refinancement au mois 18 sur le RNE à 90 % du potentiel', () => {
+test('refinancement au mois 18 sur le RNE du mois, à 90 % du potentiel', () => {
   assert.equal(A.refinancement.mois, 18);
   assert.equal(A.refinancement.programme, 'aph_50');
-  proche(A.refinancement.rne, 104_514.08, 0.01);
-  proche(A.refinancement.valeur, 104_514.08 / 0.0425, 0.5);
+  // Rythme annuel du mois 18 : revenus et dépenses indexés une fois de 3 %.
+  proche(A.refinancement.rne, 104_514.08 * 1.03, 0.01);
+  proche(A.refinancement.valeur, 104_514.08 * 1.03 / 0.0425, 0.5);
   assert.equal(A.refinancement.soldes_rembourses, 1_770_000);
   proche(A.refinancement.encaisse_liberee, A.refinancement.capacite.avance_nette - 1_770_000 - 8_000);
   proche(A.mensuel.solde_dette[18], A.refinancement.capacite.pret_brut);

@@ -48,8 +48,7 @@ export function simulerScenario(scenario, prix, ctx) {
   const estFinancable = (t) => moisPremierRefi === null || t.mois < moisPremierRefi;
   const travauxFinancables = somme(travaux.filter(estFinancable).map((t) => t.montant));
   const accessoiresMensuel = rev.accessoires_annuel / 12;
-  const rneNormalise = (loyersMensuels) => exploitation(rev.accessoires_annuel + loyersMensuels * 12, a, r).rne;
-  const rneEnPlace = rneNormalise(rev.loyers_en_place_annuel / 12);
+  const rneEnPlace = exploitation(rev.accessoires_annuel + rev.loyers_en_place_annuel, a, r).rne;
 
   // ---- Clôture -------------------------------------------------------------
   const prets = [];
@@ -126,6 +125,10 @@ export function simulerScenario(scenario, prix, ctx) {
     const rbe = rbp * (1 - r.depenses.vacance);
     const depenses = fixesAnnuelles / 12 * Math.pow(1 + r.projection.inflation_depenses, annee) + pctVariable * rbe;
     const rne = rbe - depenses;
+    const facteurRevenus = Math.pow(1 + r.projection.indexation_revenus, annee);
+    // Rythme annuel du mois : sert au dimensionnement du refinancement et aux tests de stress.
+    const instantaneDuMois = () => ({ rbp: rbp * 12, rbp_en_place: (loyersDepart + accessoiresMensuel) * 12 * facteurRevenus,
+      depenses_fixes: fixesAnnuelles * Math.pow(1 + r.projection.inflation_depenses, annee), ratio_depenses: rbe > 0 ? depenses / rbe : 0 });
     let interets = 0;
     let capital = 0;
     for (const p of prets) {
@@ -143,7 +146,7 @@ export function simulerScenario(scenario, prix, ctx) {
     let encaisse = 0;
     for (const e of refis.filter((x) => x.mois === m)) {
       const prog = r.financement.programmes[e.programme];
-      const rneRefi = rneNormalise(calendrier[m - 1]);
+      const rneRefi = rne * 12; // rythme annuel du mois, indexation comprise
       const base = e.base_rpv === 'cout_acquisition' ? 'cout_acquisition' : 'valeur_economique';
       const valeur = base === 'cout_acquisition' ? projet.cout_total : rneRefi / tga;
       const cap = capaciteEmprunt({ rne: rneRefi, valeur, programme: prog });
@@ -160,7 +163,7 @@ export function simulerScenario(scenario, prix, ctx) {
       refinancements.push({ mois: m, programme: e.programme, nom: e.nom ?? prog.nom, rne: rneRefi, valeur, base_rpv: base,
         valeur_economique: rneRefi / tga, capacite: cap, soldes_rembourses: soldes, frais, encaisse_liberee: encaisseRefi,
         taux_reel: prog.taux_reel, amortissement_ans: prog.amortissement_ans,
-        service_annuel_total: serviceAnnuelCourant(prets) });
+        service_annuel_total: serviceAnnuelCourant(prets), instantane: instantaneDuMois() });
     }
     // Renouvellement de terme : nouveau taux s'il est précisé, paiement recalculé sur le solde.
     for (const p of prets) {
@@ -177,7 +180,7 @@ export function simulerScenario(scenario, prix, ctx) {
     M.solde_dette.push(somme(prets.map((p) => p.solde)));
     if (m === 12) {
       const principal = prets.filter((p) => p.genre === 'pret');
-      instantane12 = { rne: rneNormalise(calendrier[11]), service: serviceAnnuelCourant(prets), solde: M.solde_dette[12],
+      instantane12 = { rne: rne * 12, instantane: instantaneDuMois(), service: serviceAnnuelCourant(prets), solde: M.solde_dette[12],
         brut: somme(principal.map((p) => p.brutOrigine)), taux: principal[0]?.taux ?? 0,
         amortissementAns: principal[0] ? Math.round((principal[0].amortissementMois + (principal[0].amortissementMois > 0 ? 12 : 0)) / 12) : 0,
         serviceAutres: somme(prets.filter((p) => p.genre !== 'pret').map((p) => p.solde * p.taux)) };
@@ -234,7 +237,9 @@ export function simulerScenario(scenario, prix, ctx) {
       taux_reel: refi ? refi.taux_reel : instantane12.taux,
       amortissement_ans: refi ? refi.amortissement_ans : instantane12.amortissementAns,
       service_autres: refi ? refi.service_annuel_total - refi.capacite.service_annuel : instantane12.serviceAutres,
-      rbp: rev.accessoires_annuel + calendrier[(refi ? refi.mois : 12) - 1] * 12,
+      rbp: (refi ?? instantane12).instantane.rbp, rbp_en_place: (refi ?? instantane12).instantane.rbp_en_place,
+      depenses_fixes: (refi ?? instantane12).instantane.depenses_fixes, ratio_depenses: (refi ?? instantane12).instantane.ratio_depenses,
+      sans_dette: serviceStab <= 0,
       contrainte: refi ? refi.capacite.contrainte : (pretsCloture[0]?.contrainte ?? 'RPV'),
       mois: refi ? refi.mois : 12,
     },

@@ -264,11 +264,11 @@
       k('TGA d’acquisition', F.pourcent(res.indicateurs.tga_acquisition), 'Indicateur du prix payé · TGA d’évaluation ' + F.pourcent(tga)),
       k('Prix par porte', F.argent(res.indicateurs.prix_par_porte), 'MRB ' + F.fois(res.indicateurs.mrb)),
       k('RNE en place', F.argent(res.niveaux[0].rne), 'Normalisé aux barèmes 2L'),
-      k('RNE stabilisé', F.argent(b.stabilise.rne), `Au mois ${b.stabilise.mois}`),
-      k('RCD stabilisé', F.ratio(b.stabilise.rcd), 'Sous 1,00 : la dette n’est pas couverte', b.stabilise.rcd < 1),
+      k('RNE stabilisé', F.argent(b.stabilise.rne), `Rythme annuel du mois ${b.stabilise.mois}, indexation comprise`),
+      k('RCD stabilisé', b.stabilise.sans_dette ? 'Sans dette' : F.ratio(b.stabilise.rcd), 'Sous 1,00 : la dette n’est pas couverte', !b.stabilise.sans_dette && b.stabilise.rcd < 1),
       k('Mise de fonds', F.argent(b.equite.mise_de_fonds), 'Équité totale ' + F.argent(b.equite.equite_totale)),
       k('Argent qui reste', F.argent(b.equite.argent_qui_reste), 'Encaisse libérée ' + F.argent(b.equite.encaisse_liberee)),
-      k('Valeur créée', F.argent(b.equite.valeur_creee), 'Au refinancement', b.equite.valeur_creee < 0),
+      k('Valeur créée', F.argent(b.equite.valeur_creee), b.refinancement ? 'Au refinancement' : 'Au mois 12, sans refinancement', b.equite.valeur_creee < 0),
       k(`TRI sur ${b.rendement.horizon_ans} ans`, F.pourcent(b.rendement.tri, 1), 'Avant impôt'),
       k('Multiple sur l’équité', F.fois(b.rendement.multiple), 'Profit ' + F.argent(b.rendement.profit)),
       k('Flux par porte', F.argent(b.stabilise.flux_par_porte_mois), 'Par mois, stabilisé', b.stabilise.flux_par_porte_mois < 0),
@@ -416,16 +416,17 @@
     s.append(el('details', {}, [el('summary', { text: `Sortie à l’an ${r.horizon_ans} et sources du rendement` }), tableau(['Poste', 'Montant', 'Nature'], [
       ['Prix de vente (RNE ÷ TGA d’évaluation)', F.argent(r.prix_vente), ''], ['Frais de vente', argentNeg(-r.frais_vente), ''], ['Solde de la dette', argentNeg(-r.solde_dette), ''],
       { classe: 'total', cellules: ['Produit net de la vente', argentNeg(r.produit_net), ''] },
-      ['Flux d’exploitation encaissés', argentNeg(r.sources.flux_encaisses), 'Réalisé'],
-      ['Capital remboursé au prêteur', argentNeg(r.sources.capital_rembourse), 'Non réalisé avant la vente'],
-      ['Appréciation depuis le prix payé', argentNeg(r.sources.appreciation), 'Non réalisé avant la vente'],
+      ['Flux d’exploitation encaissés', argentNeg(r.sources.flux_encaisses), 'Réalisé au fil des ans'],
+      ['Capital remboursé aux prêteurs', argentNeg(r.sources.capital_rembourse), 'Réalisé à la vente'],
+      ['Appréciation depuis le prix payé', argentNeg(r.sources.appreciation), 'Réalisé à la vente'],
+      ['Frais d’acquisition, de financement et de vente, travaux, indemnités', argentNeg(r.sources.couts), 'Coûts du projet'],
       { classe: 'total', cellules: ['Profit total avant impôt', argentNeg(r.profit), ''] }], { texte: [0, 2] })]));
   }
 
   function dessinerStress() {
     const s = vider($('stress'));
     const b = baseDe(res);
-    titre(s, 'Stress', 'Un immeuble qui reste au-dessus de 1,00 de RCD au scénario combiné traverse une récession sans injection de capital.');
+    titre(s, 'Stress', `Chocs appliqués à la situation stabilisée du mois ${b.stabilise.mois}. Un immeuble qui reste au-dessus de 1,00 de RCD au scénario combiné traverse une récession sans injection de capital.`);
     s.append(tableau(['Scénario', 'RNE', 'Service de dette', 'RCD', 'Flux annuel'], b.stress.map((l) => ({ classe: l.code === 'combine' ? 'total' : null,
       cellules: [l.etiquette, F.argent(l.rne), F.argent(l.service), { texte: (l.rcd < 1 ? '✗ ' : '') + F.ratio(l.rcd), classe: l.rcd < 1 ? 'ko' : '' }, argentNeg(l.flux)] })), { texte: [0] }));
     s.append(el('p', { class: 'note', style: 'margin-top:10px', text: `Réserve de liquidités suggérée : ${F.argent(b.reserve_stress)} (trois ans du déficit du scénario combiné).` }));

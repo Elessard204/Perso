@@ -80,9 +80,25 @@ export function valider(a, r) {
     if (bases === 0) e.push('Aucun scénario marqué « base ».');
     if (bases > 1) e.push('Plusieurs scénarios marqués « base ».');
   }
+  const formatDate = /^\d{4}-\d{2}-\d{2}$/;
+  if (typeof a.acquisition?.date_cloture !== 'string' || !formatDate.test(a.acquisition.date_cloture)) {
+    e.push('date_cloture manquante ou mal formée (attendu : AAAA-MM-JJ).');
+  }
+  for (const u of unites) {
+    if (u.echeance !== null && u.echeance !== undefined && (typeof u.echeance !== 'string' || !formatDate.test(u.echeance))) {
+      e.push(`Échéance mal formée à l’unité « ${u.id} » (attendu : AAAA-MM-JJ).`);
+    }
+  }
+  const horizonMois = Math.min(10, Math.max(1, Math.round(nombre(h.horizon_detention_ans) ? h.horizon_detention_ans : r.projection.horizon_detention_ans))) * 12;
   const typesEtape = ['pret', 'balance_vente', 'refinancement'];
   for (const s of scenarios) {
     for (const et of s.etapes ?? []) {
+      if (et.type === 'pret' && (et.mois ?? 0) !== 0) e.push(`Scénario « ${s.id} » : un prêt d’acquisition doit être au mois 0 (clôture); un financement ultérieur est un refinancement.`);
+      if (et.type === 'balance_vente' && (et.mois ?? 0) !== 0) e.push(`Scénario « ${s.id} » : une balance de vente doit être au mois 0 (clôture).`);
+      if (et.type === 'pret' && !et.programme && !nombre(et.rpv_prix)) e.push(`Scénario « ${s.id} » : un prêt sans programme doit préciser « rpv_prix ».`);
+      if (et.type === 'refinancement' && nombre(et.mois) && et.mois <= 120 && et.mois > horizonMois) {
+        e.push(`Scénario « ${s.id} » : le refinancement du mois ${et.mois} survient après l’horizon de détention (${horizonMois} mois).`);
+      }
       if (!typesEtape.includes(et.type)) e.push(`Scénario « ${s.id} » : type d'étape inconnu « ${et.type} ».`);
       if (et.programme !== null && et.programme !== undefined && !r.financement?.programmes?.[et.programme]) {
         e.push(`Scénario « ${s.id} » : programme inconnu « ${et.programme} ».`);

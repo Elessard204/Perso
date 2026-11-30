@@ -6,6 +6,17 @@ import { argent, argentCourt, pourcent, ratio, fois, nombre } from './format.mjs
 export const MISE_EN_GARDE = 'Ce document présente des projections établies à partir d\'hypothèses. Il ne constitue ni une offre de valeurs mobilières ni une garantie de rendement. Les rendements passés ou projetés ne préjugent pas des résultats futurs. Document à faire valider par un conseiller juridique avant toute diffusion.';
 
 const NOMS_MODELES = { prioritaire: 'Rendement prioritaire, puis partage du surplus', prorata: 'Partage simple au prorata', prioritaire_honoraires: 'Rendement prioritaire avec honoraires à 2L' };
+const RISQUES_EXTERNES = {
+  rcd_refinancement_sous_1: 'Après le refinancement, les revenus projetés ne couvrent pas entièrement le service de la dette.',
+  refinancement_deficitaire: 'Le refinancement projeté ne rembourse pas toute la dette en place : un apport de capital additionnel serait requis.',
+  echeances_manquantes: 'La date d’échéance de certains baux reste à confirmer; le calendrier de hausse des loyers pourrait être plus lent que prévu.',
+  capture_echouee_sous_1: 'Si les loyers ne sont pas mis à niveau comme prévu, les revenus ne couvriraient pas la dette du refinancement.',
+  taux_renouvellement_sous_1: 'Une hausse de taux au renouvellement du prêt réduirait les flux et pourrait exiger une réserve.',
+  portage_negatif: 'Les flux sont négatifs pendant la période de transition, avant le refinancement.',
+  valeur_creee_negative: 'Au refinancement, la valeur projetée de l’immeuble est inférieure au coût total du projet.',
+  regle_24_mois: 'L’assureur hypothécaire peut retenir le coût d’acquisition plutôt que la valeur de l’immeuble si le refinancement survient moins de 24 mois après l’achat.',
+  anciennete_manquante: 'L’ancienneté de certains locataires reste à confirmer; certains locataires de longue date bénéficient de protections particulières.',
+};
 const GRAVITES = { critique: 'Critique', eleve: 'Élevé', moyen: 'Moyen', info: 'Info' };
 const val = (x) => (x !== null && typeof x === 'object' && !Array.isArray(x) && 'valeur' in x ? x.valeur : (x === undefined ? null : x));
 
@@ -152,12 +163,18 @@ function planPartenaires(analyse, res) {
   ]));
   const p = res.projet;
   const refi = base.refinancement;
+  const primeCloture = base.cloture.prets.reduce((s, x) => s + x.prime, 0);
+  // Le prêt est inscrit à son montant engagé; la part des travaux qu'il finance est déboursée plus tard.
+  const totalEmplois = p.cout_total + base.cloture.frais_preteurs + primeCloture;
+  const dette = base.cloture.prets.reduce((s, x) => s + x.pret_brut, 0) + base.cloture.balance_vente;
   d.push(diapo('Montage financier', [
     tableau(['Emplois', 'Montant'], [['Prix d’acquisition', argent(p.prix)], ['Frais de transaction et droits de mutation', argent(p.frais_transaction + p.mutation.droits + p.courtage)],
-      ['Frais de financement', argent(base.cloture.frais_preteurs)], ['Travaux', argent(p.travaux)], ['Indemnités et rachats de bail', argent(p.frais_negociation)]]),
+      ['Frais de financement', argent(base.cloture.frais_preteurs)]]
+      .concat(primeCloture > 0 ? [['Prime d’assurance prêt, incluse au prêt', argent(primeCloture)]] : [])
+      .concat([['Travaux', argent(p.travaux)], ['Indemnités et rachats de bail', argent(p.frais_negociation)]])),
     tableau(['Sources', 'Montant'], base.cloture.prets.map((x) => [x.nom, argent(x.pret_brut)])
       .concat(base.cloture.balance_vente > 0 ? [['Balance de vente', argent(base.cloture.balance_vente)]] : [])
-      .concat([['Capital des partenaires et de 2L', argent(base.equite.equite_totale)]])),
+      .concat([['Capital des partenaires et de 2L', argent(totalEmplois - dette)]])),
     refi ? texte(`Refinancement prévu au mois ${refi.mois} : prêt de ${argent(refi.capacite.pret_brut)}, qui libère ${argent(refi.encaisse_liberee)}.`) : null,
   ]));
   d.push(diapo('Projections sur 10 ans', [graphiqueFlux(base), tableauFlux(base, [1, 2, 3, 5, 10])]));
@@ -178,8 +195,11 @@ function planPartenaires(analyse, res) {
       : 'Aucuns honoraires d’acquisition ni de gestion d’actifs versés à 2L.',
     `Gestion immobilière confiée à Progim, société liée à 2L : ${pourcent(res.regles.depenses.gestion_pct_rbe, 0)} des revenus, incluse aux dépenses.`,
   ])]));
-  const risques = (c.risques_partenaires ?? []).concat(res.signaux.filter((s) => s.gravite === 'critique' || s.gravite === 'eleve').map((s) => s.message));
-  d.push(diapo('Risques et tests de résistance', [risques.length ? puces(risques.slice(0, 6)) : null, tableauStress(base)]));
+  // Les risques tirés du moteur sont reformulés pour un lecteur externe; les signaux critiques passent en premier.
+  const duMoteur = res.signaux.filter((s) => RISQUES_EXTERNES[s.code]).map((s) => RISQUES_EXTERNES[s.code]);
+  const risques = [...new Set(duMoteur.concat(c.risques_partenaires ?? []))];
+  d.push(diapo('Risques', [risques.length ? puces(risques) : texte('Les principaux risques sont illustrés par les tests de résistance qui suivent.')]));
+  d.push(diapo('Tests de résistance', [tableauStress(base), texte(`Réserve de liquidités prévue pour traverser un scénario défavorable : ${argent(base.reserve_stress)}.`)]));
   d.push(diapo('Mise en garde', [texte(MISE_EN_GARDE)]));
   return d;
 }

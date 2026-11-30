@@ -46,7 +46,9 @@ Champs à connaître :
 | Champ | Règle |
 |---|---|
 | `immeuble.bareme_mutation` | `montreal_2026`, `palier_3` ou `provincial`. Hors Montréal, vérifie le barème de la municipalité; au besoin, ajoute-le sous `regles.mutation.<nom>` (mêmes champs que dans `regles-2l.json`) et dis à Éric que c'est à valider. |
-| `unites[].echeance`, `occupation_depuis` | Dates `AAAA-MM-JJ`. Si seule l'année est connue, mets le 1er janvier et note-le. Absentes : laisse le champ de côté, le moteur lève le signal. |
+| `acquisition.date_cloture` | Obligatoire, `AAAA-MM-JJ`. Le mois 1 est le mois de la clôture. |
+| `unites[].echeance` | Date `AAAA-MM-JJ` tirée d'un document. Inconnue : laisse le champ de côté, le moteur lève le signal. N'invente jamais une échéance. |
+| `unites[].occupation_depuis` | Date `AAAA-MM-JJ`. Si seule l'année est connue, mets le 1er janvier et note-le. |
 | `unites[].loyer` | 0 pour une unité vacante. |
 | `acquisition.prix_vise` | Facultatif. Sans lui, l'analyse se fait au prix demandé. |
 | `acquisition.travaux` | Liste `{ nom, montant, mois }`. Inconnus : `[]`, et un point d'attention. |
@@ -123,13 +125,15 @@ Chemins utiles : `acquisition.prix_vise`, `hypotheses.capture_cible`, `hypothese
 - **Le prix d'achat est le levier n° 1, la vitesse de capture des loyers le levier n° 2.** Un montage de dette n'ajoute de la valeur que si la capture est rapide.
 - **La capture ne se transfère pas d'un dossier à l'autre.** Elle dépend de la fenêtre d'échéance des baux et de l'ancienneté des locataires (art. 1959.1 C.c.Q.), pas du potentiel de loyer. Si les échéances ou l'ancienneté manquent, présente un scénario prudent (repère : 65 % du potentiel sur 36 mois) à côté du scénario visé. Pour le chiffrer sans toucher au dossier, copie `analyse.json` dans un sous-dossier `variantes/prudent/`, change `capture_cible` et `horizon_capture_mois`, lance `calculer` sur ce sous-dossier et cite ses résultats dans le commentaire du dossier principal.
 - **`capture_cible` est un pourcentage du loyer potentiel plein marché**, pas de l'écart. Le loyer marchand d'une unité ne descend jamais sous son loyer en place.
+- **`horizon_capture_mois` est le délai pour atteindre la cible.** Les loyers montent en ligne droite jusqu'à l'horizon; un bail en cours bloque la hausse de son unité jusqu'à son échéance, puis l'unité rejoint la rampe. Les échéances ne peuvent donc que retarder la capture, jamais l'accélérer.
+- **Le refinancement est calculé sur le RNE du mois où il survient**, loyers et dépenses indexés compris. Le « RNE stabilisé » du rapport est ce chiffre; le tableau des niveaux de capture, lui, est en dollars d'aujourd'hui.
 - **Dépenses normalisées.** Les dépenses réelles (taxes, assurance, énergie) sont gardées; entretien, conciergerie, fonds de remplacement, gestion et autres coûts viennent des barèmes de `regles-2l.json`.
 - **Règle des 24 mois.** Si le refinancement survient moins de 24 mois après l'achat, la SCHL peut retenir le coût d'acquisition plutôt que la valeur économique. Le moteur chiffre l'écart; fais-le confirmer par le courtier hypothécaire.
 - **Le taux n'est pas fixe sur l'amortissement.** Le terme se renouvelle; le stress « hausse de taux » compte.
 
 ## Scénarios de financement
 
-Propose au moins deux scénarios, un seul marqué `"base": true`. Champs facultatifs d'une étape : `terme_ans` (durée du terme, 5 par défaut dans la démo), `taux_renouvellement` (taux au renouvellement, sinon inchangé), `frais_pct` (frais du prêteur en pourcentage du prêt), `frais` (frais fixes d'un refinancement). Demande à Éric ceux qu'il connaît; garde les valeurs de la démo comme hypothèses pour les autres et dis-le. Types d'étapes : `pret` (avec `programme`, ou sans programme avec `rpv_prix`, `taux`, `amortissement_ans`, `frais_pct`, `part_travaux_financee`), `balance_vente`, `refinancement` (avec `programme`, `mois`, `base_rpv`). Les programmes et leurs paramètres sont dans `regles-2l.json`. Tu ne te prononces pas sur l'admissibilité à un programme SCHL : c'est le rôle du courtier.
+Propose au moins deux scénarios, un seul marqué `"base": true`. Champs facultatifs d'une étape : `terme_ans` (durée du terme, 5 par défaut dans la démo), `taux_renouvellement` (taux au renouvellement, sinon inchangé), `frais_pct` (frais du prêteur en pourcentage du prêt), `frais` (frais fixes d'un refinancement). Demande à Éric ceux qu'il connaît; garde les valeurs de la démo comme hypothèses pour les autres et dis-le. Types d'étapes : `pret` au mois 0 (avec `programme`, ou sans programme avec `rpv_prix`, `taux`, `amortissement_ans`, `frais_pct`, `part_travaux_financee`); `balance_vente` au mois 0 (`montant`, `taux`, `rembourse_au_refinancement`); `refinancement` (`programme`, `mois` entre 1 et l'horizon de détention, `base_rpv` : `valeur_economique` ou `cout_acquisition`). Deux refinancements au plus; les indicateurs d'en-tête décrivent le premier. Les programmes et leurs paramètres sont dans `regles-2l.json`. Tu ne te prononces pas sur l'admissibilité à un programme SCHL : c'est le rôle du courtier.
 
 ## Partenaires passifs
 

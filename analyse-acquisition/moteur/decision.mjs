@@ -1,6 +1,5 @@
 // Aide à la décision : score 2L, signaux, échelle de prix, repères et prix cible.
 import { moisDeCapture } from './revenus.mjs';
-import { exploitation } from './exploitation.mjs';
 import { reglesPerimees } from './intrants.mjs';
 
 function entre(x, min, max) {
@@ -27,7 +26,7 @@ export function score(sim, rend, lignesStress, rev, ind, prix, ctx) {
   const rbpEnPlace = rev.accessoires_annuel + rev.loyers_en_place_annuel;
   const rbpPlein = rev.accessoires_annuel + rev.loyers_potentiel_annuel;
   const logements = a.unites.length;
-  const ratioDepenses = exploitation(sim.stabilise.rbp, a, r).ratio_depenses;
+  const ratioDepenses = sim.stabilise.ratio_depenses;
   const combine = lignesStress.find((l) => l.code === 'combine');
   const potentiel = entre(rbpEnPlace > 0 ? (rbpPlein - rbpEnPlace) / rbpEnPlace * 160 : 0, 0, 13)
     + entre(logements > 0 ? bauxEcheantDansHorizon(rev, a) / logements * 7 : 0, 0, 7);
@@ -39,7 +38,7 @@ export function score(sim, rend, lignesStress, rev, ind, prix, ctx) {
       points: entre(potentiel, 0, max.potentiel),
       lecture: 'Écart au marché, pondéré par les baux qui échoient dans l’horizon.' },
     { code: 'rcd', etiquette: 'Couverture de la dette', max: max.rcd,
-      points: entre((sim.stabilise.rcd - 0.85) / 0.5 * max.rcd, 0, max.rcd),
+      points: sim.stabilise.sans_dette ? max.rcd : entre((sim.stabilise.rcd - 0.85) / 0.5 * max.rcd, 0, max.rcd),
       lecture: 'RCD réel après refinancement. Sous 1,00, l’immeuble ne paie pas sa dette.' },
     { code: 'levier', etiquette: 'Levier de financement obtenu', max: max.levier,
       points: entre(prix > 0 ? (sim.stabilise.pret_brut / prix - 0.55) / 0.3 * max.levier : 0, 0, max.levier),
@@ -51,7 +50,7 @@ export function score(sim, rend, lignesStress, rev, ind, prix, ctx) {
       points: entre((0.42 - ratioDepenses) / 0.18 * max.efficacite, 0, max.efficacite),
       lecture: 'Ratio de dépenses sur le revenu brut effectif.' },
     { code: 'stress', etiquette: 'Résilience au stress', max: max.stress,
-      points: entre(((combine?.rcd ?? 0) - 0.7) / 0.4 * max.stress, 0, max.stress),
+      points: sim.stabilise.sans_dette ? max.stress : entre(((combine?.rcd ?? 0) - 0.7) / 0.4 * max.stress, 0, max.stress),
       lecture: 'RCD au scénario combiné.' },
     { code: 'rendement', etiquette: 'Rendement projeté', max: max.rendement,
       points: rend.tri === null ? 0 : entre((rend.tri - 0.06) / 0.16 * max.rendement, 0, max.rendement),
@@ -63,7 +62,7 @@ export function score(sim, rend, lignesStress, rev, ind, prix, ctx) {
   if (rang === -1) rang = VERDICTS.length - 1;
   let plafonne = false;
   let raison_plafond = null;
-  if (sim.stabilise.rcd < 1 && rang < 2) {
+  if (!sim.stabilise.sans_dette && sim.stabilise.rcd < 1 && rang < 2) {
     rang = 2;
     plafonne = true;
     raison_plafond = 'RCD réel après refinancement sous 1,00 : le verdict est plafonné à « MARGINAL ».';
@@ -80,15 +79,16 @@ export function signaux({ sim, lignesStress, rev, prix, ecartRegle24 }, a, r, re
   const ligne = (code) => lignesStress.find((l) => l.code === code);
   const louees = rev.unites.filter((u) => !u.vacante);
 
-  if (sim.stabilise.rcd < 1) {
+  const endette = !sim.stabilise.sans_dette;
+  if (endette && sim.stabilise.rcd < 1) {
     ajouter('rcd_refinancement_sous_1', 'critique',
       'Le RCD réel après refinancement est sous 1,00 : l’immeuble ne couvre pas son service de dette.',
       'Baisser le prix, réduire le prêt ou revoir le montage avant toute offre.', sim.stabilise.rcd, 'ratio');
   }
-  if (sim.refinancement && sim.refinancement.encaisse_liberee < 0) {
+  for (const refi of sim.refinancements.filter((x) => x.encaisse_liberee < 0)) {
     ajouter('refinancement_deficitaire', 'critique',
-      'Le refinancement ne couvre pas la dette à rembourser : il faut réinjecter du capital.',
-      'Prévoir cette injection dans la mise de fonds ou revoir le prêt d’acquisition.', sim.refinancement.encaisse_liberee, 'argent');
+      `Le refinancement du mois ${refi.mois} ne couvre pas la dette à rembourser : il faut réinjecter du capital.`,
+      'Prévoir cette injection dans la mise de fonds ou revoir le montage.', refi.encaisse_liberee, 'argent');
   }
   const sansEcheance = louees.filter((u) => !u.echeance).length;
   if (sansEcheance > 0) {
@@ -96,12 +96,12 @@ export function signaux({ sim, lignesStress, rev, prix, ecartRegle24 }, a, r, re
       'Des baux n’ont pas de date d’échéance au dossier : le calendrier de capture des loyers n’est pas défendable.',
       'Exiger du courtier l’échéance de chaque bail; d’ici là, retenir un scénario de capture prudent.', sansEcheance, 'unites');
   }
-  if (ligne('capture_echouee').rcd < 1) {
+  if (endette && ligne('capture_echouee').rcd < 1) {
     ajouter('capture_echouee_sous_1', 'eleve',
       'Si les loyers restent à leur niveau actuel, l’immeuble ne couvre pas la dette du refinancement.',
       'Le montage dépend entièrement de la capture : valider la faisabilité bail par bail.', ligne('capture_echouee').rcd, 'ratio');
   }
-  if (ligne('taux').rcd < 1) {
+  if (endette && ligne('taux').rcd < 1) {
     ajouter('taux_renouvellement_sous_1', 'eleve',
       'Une hausse de taux au renouvellement fait passer le RCD sous 1,00.',
       'Prévoir une réserve ou un terme plus long; le taux n’est pas fixe sur l’amortissement.', ligne('taux').rcd, 'ratio');
@@ -144,7 +144,7 @@ export function signaux({ sim, lignesStress, rev, prix, ecartRegle24 }, a, r, re
         'Obtenir la pièce justificative; le RNE est surévalué tant que ce poste manque.');
     }
   }
-  if (sim.stabilise.contrainte === 'RCD') {
+  if (endette && sim.stabilise.contrainte === 'RCD') {
     ajouter('contrainte_rcd', 'info',
       'Le prêt est limité par les revenus (RCD), pas par la valeur : seule une hausse du RNE augmente le financement.',
       'Concentrer l’effort sur les revenus et les dépenses, pas sur l’évaluation.');

@@ -50,7 +50,7 @@ export function analyser(analyse, reglesDefaut) {
     ecartRegle24 = v24.sim.refinancement.encaisse_liberee - base.sim.refinancement.encaisse_liberee;
   }
 
-  const rcdSousUn = base.sim.stabilise.rcd < 1;
+  const rcdSousUn = !base.sim.stabilise.sans_dette && base.sim.stabilise.rcd < 1;
   return {
     version: 1,
     prix_analyse: prixAnalyse,

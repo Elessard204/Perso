@@ -71,17 +71,21 @@ test('stress : six lignes dans l’ordre', () => {
   proche(S[0].rcd, A.stabilise.rcd, 1e-9);
   proche(S[0].flux, A.stabilise.flux, 1e-6);
   assert.ok(S[5].rcd < S[1].rcd && S[5].rcd < S[2].rcd && S[5].rcd < S[3].rcd);
-  proche(S[4].rne, 76_065.92, 0.01);
+  proche(S[4].rne, 76_065.92 * 1.03, 0.01); // loyers en place, au rythme du mois 18 (indexé une fois)
   assert.ok(S[3].service > S[0].service);
   assert.ok(toutFini(S));
 });
 
 test('stress : valeurs des chocs', () => {
   const S = stress(A, ctx);
-  // Loyers −10 % : RBP 165 600 × 0,9 = 149 040 ; RBE 144 568,80 ; dépenses 46 480 + 6 % du RBE.
-  proche(S[1].rne, 144_568.8 - 46_480 - 0.06 * 144_568.8, 0.01);
-  // Vacance de crise 10 % : RBE 149 040.
-  proche(S[2].rne, 149_040 - 46_480 - 0.06 * 149_040, 0.01);
+  // Au mois 18, revenus et dépenses fixes sont indexés une fois de 3 % : RBP 165 600 × 1,03, dépenses fixes 46 480 × 1,03.
+  const rbp = 165_600 * 1.03;
+  const fixes = 46_480 * 1.03;
+  // Loyers −10 %, vacance normale de 3 %, 6 % de dépenses variables.
+  proche(S[1].rne, rbp * 0.9 * 0.97 * 0.94 - fixes, 0.01);
+  // Vacance de crise de 10 %.
+  proche(S[2].rne, rbp * 0.9 * 0.94 - fixes, 0.01);
+  proche(S[5].rne, rbp * 0.9 * 0.9 * 0.94 - fixes, 0.01);
   // Hausse de taux de 2 points sur le prêt brut, amortissement d'origine.
   proche(S[3].service, A.stabilise.pret_brut * constanteHypothecaire(0.0625, 40), 1e-5);
   proche(S[5].service, S[3].service);

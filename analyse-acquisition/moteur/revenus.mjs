@@ -53,9 +53,11 @@ export function calendrierLoyers(rev, a, r) {
     for (let m = 1; m <= 120; m++) {
       let loyer;
       if (u.vacante) loyer = m > delai ? u.cible : 0;
-      else if (moisCapture !== null) loyer = m >= moisCapture ? u.cible : u.loyer;
-      else if (horizon <= 0) loyer = u.cible;
-      else loyer = u.loyer + (u.cible - u.loyer) * Math.min(1, m / horizon);
+      else {
+        // La hausse suit la rampe de l'horizon; un bail en cours la retarde jusqu'à son échéance.
+        const rampe = horizon <= 0 ? 1 : Math.min(1, m / horizon);
+        loyer = moisCapture !== null && m < moisCapture ? u.loyer : u.loyer + (u.cible - u.loyer) * rampe;
+      }
       cal[m - 1] += loyer;
     }
   }

@@ -43,17 +43,19 @@ export function rendement(sim, ctx) {
   const produitNet = prixVente - fraisVente - soldeDette;
   const flux = sim.mensuel.flux_equite.slice(0, H + 1);
   flux[H] += produitNet;
+  const profit = flux.reduce((s, x) => s + x, 0);
+  const fluxEncaisses = sim.mensuel.flux_exploitation.slice(0, H).reduce((s, x) => s + x, 0);
+  const capitalRembourse = sim.mensuel.capital.slice(0, H).reduce((s, x) => s + x, 0);
+  const appreciation = prixVente - projet.prix;
   return {
     horizon_ans: horizonAns,
     prix_vente: prixVente, frais_vente: fraisVente, solde_dette: soldeDette, produit_net: produitNet,
     flux_equite_avec_sortie: flux,
     tri: tri(flux, 12),
     multiple: multipleSurEquite(flux),
-    profit: flux.reduce((s, x) => s + x, 0),
-    sources: {
-      flux_encaisses: sim.mensuel.flux_exploitation.slice(0, H).reduce((s, x) => s + x, 0),
-      capital_rembourse: sim.stabilise.pret_brut - soldeDette,
-      appreciation: prixVente - projet.prix,
-    },
+    profit,
+    // Les quatre postes totalisent le profit. « couts » : frais d'acquisition, de financement et de vente, travaux, indemnités.
+    sources: { flux_encaisses: fluxEncaisses, capital_rembourse: capitalRembourse, appreciation,
+      couts: profit - fluxEncaisses - capitalRembourse - appreciation },
   };
 }
