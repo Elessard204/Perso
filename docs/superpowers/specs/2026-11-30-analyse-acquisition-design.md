@@ -1,0 +1,218 @@
+# Analyste d'acquisition 2L — document de conception
+
+Date : 30 novembre 2026. Statut : en attente d'approbation.
+
+## Intention
+
+Éric analyse des immeubles multilogements avant de déposer une offre d'achat. Il le fait aujourd'hui dans Claude Cowork avec des classeurs Excel (le « Cruncher 2L » de juillet 2026, puis les « Analyse complète v1 » à neuf onglets de septembre 2026). Les calculs sont bons, mais le reste est lourd : la saisie est longue, la mise en page se lit mal, les analyses sont dispersées, et rien ne sert directement à présenter le dossier à ses associés ou à des partenaires passifs.
+
+L'outil doit se comporter comme un directeur financier interne : on lui remet les documents d'un immeuble et quelques paramètres, il rend une analyse qui mène à une décision (offrir ou non, à quel prix, avec quel montage), puis les présentations tirées de cette même analyse.
+
+## Buts
+
+1. Passer des documents du courtier à une analyse complète en une séance, sans retaper les chiffres.
+2. Produire un rapport qui tranche : verdict, prix maximum à offrir, montage recommandé, risques, données à exiger.
+3. Comparer côte à côte plusieurs scénarios de financement et de refinancement, avec les flux de trésorerie sur 10 ans.
+4. Garder chaque analyse regroupée dans un seul dossier, avec ses intrants, ses sources et ses livrables.
+5. Générer deux présentations à partir de l'analyse : une pour les associés, une pour des partenaires passifs.
+6. Rester simple : Éric parle à Claude en langage courant, il ne remplit pas de grille.
+
+## Hors périmètre (version 1)
+
+- Le suivi d'un immeuble après l'achat (budget, réel contre prévu).
+- La construction neuve et les projets d'agrandissement.
+- L'impôt : tout est avant impôt, comme dans les classeurs actuels.
+- La recherche automatique de comparables de marché. Le loyer marchand et le TGA restent des intrants justifiés par l'analyste.
+- Un logiciel autonome utilisable sans Claude.
+- Un export Excel du modèle. À ajouter plus tard si un prêteur le demande.
+
+## Ce qui ferait de l'outil un échec
+
+- Un chiffre du rapport qui ne vient pas du moteur de calcul, ou deux livrables qui affichent des chiffres différents pour le même dossier.
+- Un verdict favorable sur un immeuble qui ne couvre pas sa dette. Le Cruncher actuel classe « SOLIDE » (67/100) un dossier dont le RCD après refinancement est de 0,98 et le flux négatif.
+- Une donnée inventée pour combler un trou du listing. Ce qui manque doit apparaître comme manquant.
+- Une présentation aux partenaires qui laisse fuir le prix plafond ou la stratégie de négociation.
+- Des données de dossiers réels versées dans le dépôt Git.
+
+## Contraintes
+
+- Contexte québécois : droits de mutation par barème municipal, hypothèques en composition semi-annuelle (Loi sur l'intérêt), programmes SCHL, règles du Code civil sur le maintien dans les lieux.
+- Les paramètres des programmes SCHL (points, RPV, amortissement, prime, taux de test) changent. L'outil les traite comme des intrants datés et sourcés, jamais comme des vérités codées en dur. Il ne se prononce pas sur l'admissibilité à un programme.
+- Les rubriques juridiques (TAL, art. 1959.1 C.c.Q.), fiscales et de financement portent une mention : à valider par le courtier hypothécaire, le notaire ou le fiscaliste. L'outil aide à décider, il ne remplace ni la vérification diligente ni une évaluation agréée.
+- Le dépôt `Perso` ne contient aucune donnée réelle (règle déjà inscrite dans `.gitignore`). Les analyses vivent hors du dépôt.
+- Aucun envoi externe par l'outil. Les présentations sont des fichiers qu'Éric envoie lui-même.
+
+## Approches considérées
+
+1. **Classeur Excel refait.** Le moins de travail, mais ne règle ni la saisie, ni la convivialité, ni les présentations. Écartée.
+2. **Application autonome à formulaires**, sur le modèle de `rapports-clients`. Simple à lancer, mais saisie manuelle complète et analyse écrite limitée à des règles fixes. Écartée.
+3. **Analyste Claude appuyé sur un moteur de calcul fixe.** Claude extrait les données, rédige l'analyse et monte les présentations; un moteur programmé et testé fait tous les calculs. **Retenue par Éric le 30 novembre 2026.** Compromis accepté : l'outil roule dans Claude (Cowork ou Claude Code); les livrables, eux, se partagent sans Claude.
+
+## Conception
+
+### Vue d'ensemble
+
+L'outil est une compétence Claude (« skill ») nommée `analyse-acquisition`, rangée dans le dépôt sous `analyse-acquisition/` et installable dans Cowork. Elle contient quatre pièces.
+
+1. **Les consignes de l'analyste** (`SKILL.md`) : le déroulement d'une analyse, les règles 2L, ce que Claude a le droit de faire et de ne pas faire.
+2. **Le moteur de calcul** : un module sans dépendance qui prend un fichier d'intrants et rend tous les résultats. Même intrants, mêmes résultats, toujours.
+3. **Le gabarit du rapport** : une page HTML autonome, interactive, qui embarque le moteur et les intrants du dossier.
+4. **Le générateur de présentations** : produit les deux présentations à partir du même fichier d'analyse.
+
+Décision de construction (choix de Claude, à corriger au besoin) : le moteur est écrit en JavaScript pur. C'est le seul langage qui tourne à la fois en ligne de commande, pour la compétence, et dans le navigateur, pour le rapport interactif. Il n'y a ainsi qu'un seul moteur, donc aucun écart possible entre le rapport et l'analyse.
+
+### Le dossier d'une analyse
+
+Une analyse = un dossier, nommé selon la convention déjà utilisée dans le site SharePoint « Immeubles en prospection » : `Adresse, Ville (Nplex)`.
+
+```
+5430-5440 Beaubien Est, Montréal (40plex)/
+  sources/                         fiche du courtier, rôle des loyers, dépenses, photos
+  analyse.json                     intrants, sources de chaque chiffre, scénarios, commentaires
+  rapport.html                     rapport interactif (un seul fichier, fonctionne hors ligne)
+  presentation-associes.pptx
+  presentation-partenaires.pptx
+  historique/                      versions précédentes d'analyse.json, datées
+```
+
+`analyse.json` est la seule source de vérité du dossier. Chaque intrant y porte sa valeur, sa source (document et page, ou « hypothèse 2L », ou « barème SCHL ») et un état : confirmé, déclaré par le vendeur, hypothèse, manquant.
+
+### Déroulement d'une analyse
+
+1. **Dépôt.** Éric dépose les documents et dit ce qu'il sait (« prix visé 9,8 M$, capture 90 % en 18 mois, balance de vente possible »).
+2. **Extraction et contrôle.** Claude extrait le rôle des loyers unité par unité, les dépenses déclarées et les données de l'immeuble. Il contrôle la cohérence (somme des lignes contre total affiché, unités vacantes inscrites à 0 $, postes de dépenses absents) et montre un résumé de ce qu'il a compris.
+3. **Données manquantes.** Claude dresse la liste des données à exiger du courtier, classées « bloquant » ou « important », comme dans l'onglet 01 actuel. Les trous sont comblés par les barèmes 2L, marqués comme hypothèses.
+4. **Calcul.** Claude lance le moteur sur `analyse.json`.
+5. **Analyse.** Claude rédige le commentaire du directeur financier à partir des résultats du moteur : verdict, raisons, risques, recommandations, points de négociation.
+6. **Livrables.** Le rapport est généré, puis les présentations sur demande.
+7. **Itération.** Éric change une hypothèse en une phrase (« teste à 9,5 M$ avec une balance de vente de 500 k$ ») ou directement dans le rapport avec les curseurs. Une modification retenue est réécrite dans `analyse.json`, l'ancienne version va dans `historique/`.
+
+### Ce que le moteur calcule
+
+La méthode fusionne les deux générations de classeurs. Quand elles divergent, la plus récente (septembre 2026) l'emporte.
+
+**Revenus.** Rôle des loyers par unité. Loyer marchand par typologie, avec la règle 2L : le loyer marchand d'une unité ne descend jamais sous son loyer en place. Revenus accessoires (stationnement, buanderie, rangement). Niveaux de capture du potentiel : en place, puis 75 % à 100 % par pas de 5 %.
+
+**Dépenses normalisées.** Les dépenses réelles déclarées (taxes, assurance, énergie) sont gardées. Les postes absents ou sous-évalués sont remplacés par les barèmes 2L : entretien 700 $/porte, conciergerie 400 $/porte, fonds de remplacement 190 $/porte, gestion 5 % du RBE, autres coûts 1 % du RBE, vacance 3 %. Ces barèmes sont des valeurs par défaut modifiables par dossier.
+
+**Valeur.** Valeur marchande = RNE normalisé ÷ TGA, avec tableau de sensibilité. Règle 2L : le TGA d'acquisition (RNE en place ÷ prix payé) est un indicateur du prix payé, jamais un intrant. Le TGA d'évaluation est un intrant justifié (repères : 4,50 % actif optimisé, 4,25 % semi-optimisé, plus bas si fort potentiel). MRB, MRN, prix par porte.
+
+**Compte de projet.** Prix, frais de transaction, droits de mutation par tranches selon le barème de la municipalité (base = le plus élevé du prix et de l'évaluation municipale × facteur comparatif), courtage, travaux, frais de négociation (par défaut 36 mois × la hausse mensuelle brute de loyer visée).
+
+**Financement.** Constantes hypothécaires en composition semi-annuelle. Prêt maximal = le moindre du plafond RCD (au taux de test) et du plafond RPV. Prime SCHL capitalisée. Service de dette au taux réel. Convention retenue (celle de septembre) : le plafond RCD s'applique au prêt brut, prime incluse. Le Cruncher de juillet l'appliquait au prêt net puis ajoutait la prime, ce qui gonfle le prêt et explique en partie le RCD de 0,98 de Saint-Zotique.
+
+**Base du refinancement (choix de Claude, conforme aux classeurs de septembre).** Le prêt de refinancement est calculé sur le RNE normalisé 2L au niveau de capture atteint au mois du refinancement. La valeur créée et l'argent qui reste sont mesurés à ce même moment; l'horizon de détention sert au TRI et au multiple.
+
+**Scénarios de financement.** Chaque scénario a ses propres résultats complets, y compris son prix maximum et son score. Un des scénarios est désigné « scénario de base » dans `analyse.json` : Claude le recommande, Éric le confirme. L'en-tête du rapport, le verdict et le commentaire portent sur lui. Un scénario est une suite d'étapes datées en mois : prêt d'acquisition (conventionnel, transitoire, assuré), balance de vente optionnelle, refinancement au mois N sous un programme donné, renouvellement de terme (aux 5 ans par défaut, avec un taux de renouvellement), second refinancement optionnel. Le rapport en compare jusqu'à quatre côte à côte. Modèles de départ fournis : achat assuré direct; transitoire puis refinancement APH; conventionnel puis refinancement; avec ou sans balance de vente. La règle des 24 mois (la SCHL peut retenir le coût d'acquisition plutôt que la valeur économique si le refinancement survient trop tôt) est un interrupteur du scénario, et le rapport montre l'effet des deux cas.
+
+**Flux de trésorerie.** Le moteur calcule mois par mois sur 120 mois (capture graduelle des loyers, portage de la phase transitoire, indexation des revenus et des dépenses, amortissement réel, événements de refinancement) et présente les résultats par année. Le Cruncher approximait l'année 1 par une formule; le calcul mensuel la remplace.
+
+Déroulement de la capture (choix de Claude) : si les échéances de baux sont connues, chaque unité passe à son loyer cible à son échéance, dans la limite du taux de capture visé; sinon, la capture suit une rampe linéaire jusqu'à l'horizon de capture. Les frais de négociation sont décaissés au rythme de la capture. Après l'horizon, les revenus suivent l'indexation.
+
+**Équité et rendement.** Mise de fonds initiale, encaisse libérée au refinancement, argent qui reste dans le projet, équité, valeur créée (équité moins argent qui reste). Trois sources de rendement distinguées, réalisé contre non réalisé : flux encaissés, capital remboursé, appréciation. TRI, multiple sur l'équité et profit avant impôt à l'horizon de détention choisi, avec hypothèse de sortie (vente au TGA de référence moins frais de vente).
+
+**Stress.** Baisse des loyers, vacance de crise, hausse de taux au renouvellement, capture échouée, et les trois premiers combinés. Réserve de liquidités suggérée.
+
+**Décision.** Trois sorties s'ajoutent à ce que font les classeurs.
+
+- *Prix maximum à offrir.* Le moteur cherche, pour chaque critère d'achat, le prix le plus élevé qui le respecte, puis retient le plus bas. Le rapport montre le prix plafond par critère et lequel est limitant. Critères par défaut proposés par Claude, **à valider par Éric** : valeur créée au refinancement ≥ 0 au TGA de référence; RCD réel après refinancement ≥ 1,00; TRI ≥ 15 % sur 5 ans; multiple ≥ 2,0× sur 5 ans (repère déjà inscrit au Cruncher).
+- *Décision d'en-tête.* Distincte du score. Elle compare le prix visé (ou, à défaut, le prix demandé) au prix maximum du scénario de base : « OFFRIR » si le prix visé est sous le plafond; « OFFRIR AU PLUS X $ » si le prix demandé dépasse le plafond mais que l'écart est de 15 % ou moins; « PASSER AU PRIX DEMANDÉ » au-delà. Le seuil de 15 % est un choix de Claude, modifiable dans les règles.
+- *Score 2L sur 100.* Les huit critères et leur pondération du Cruncher sont repris, avec un ajout : des garde-fous plafonnent le verdict. Si le RCD réel après refinancement est sous 1,00, ou si la valeur créée est négative au TGA de référence, le verdict ne peut pas dépasser « MARGINAL », quel que soit le pointage. Le rapport affiche le pointage et la raison du plafonnement.
+- *Rendement consolidé du groupe* (encadré séparé, version interne seulement) : les honoraires de gestion captés par Progim et les travaux confiés à Industrie Construction, que le Cruncher mentionnait sans les chiffrer. Les intrants (taux d'honoraires, marge sur travaux, part de 2L dans chaque entité) sont facultatifs; sans eux, l'encadré n'apparaît pas.
+
+**Partenaires passifs.** Le moteur répartit les flux et le produit de sortie entre le commandité (2L) et les partenaires passifs selon une structure paramétrable : part de l'équité apportée par chacun, rendement préférentiel, partage du surplus, honoraires d'acquisition et de gestion d'actifs. Il sort le TRI, le multiple et les distributions annuelles vus du partenaire. **La structure par défaut est à fournir par Éric.**
+
+### Le fichier de règles 2L
+
+Un fichier `regles-2l.json` dans la compétence contient les valeurs par défaut : barèmes de dépenses, repères de TGA, paramètres de financement par programme, barèmes de droits de mutation (Montréal 2026, palier 3 %, provincial de base), critères d'achat, pondération du score, chocs de stress. Chaque valeur porte sa source et sa date. Claude signale les valeurs datées de plus de six mois avant de lancer une analyse et demande confirmation des taux du jour. Un dossier peut surcharger n'importe quelle valeur; la surcharge est inscrite dans `analyse.json`.
+
+### Le rapport
+
+Une page HTML en un seul fichier, lisible hors ligne, imprimable en PDF, en français. Elle embarque le moteur et les intrants, donc elle se recalcule quand on bouge un curseur. Ordre de lecture, du plus décisionnel au plus détaillé :
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ 5430-5440 Beaubien Est, Montréal · 40 logements · 30 nov. 2026   │
+│ VERDICT : PASSER AU PRIX DEMANDÉ      Score 2L 41/100            │
+│ Prix demandé 10,5 M$   Prix maximum à offrir 8,9 M$ (limité par  │
+│ la valeur créée)       Montage recommandé : scénario B           │
+├──────────────────────────────────────────────────────────────────┤
+│ Pourquoi (3 à 5 phrases du directeur financier)                  │
+│ Risques principaux · Conditions à mettre dans l'offre            │
+├──────────────────────────────────────────────────────────────────┤
+│ KPI : TGA acq. · prix/porte · MRB · RNE · RCD · mise de fonds ·  │
+│       argent qui reste · valeur créée · TRI · multiple           │
+├──────────────────────────────────────────────────────────────────┤
+│ Curseurs : prix · TGA · capture % · délai · taux · scénario      │
+├──────────────────────────────────────────────────────────────────┤
+│ Scénarios de financement comparés (tableau + graphique)          │
+│ Flux de trésorerie 10 ans (graphique + tableau annuel)           │
+│ Stress · Sensibilité prix × TGA · Revenus et écart au marché     │
+│ Compte de projet · Données manquantes · Hypothèses et sources    │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+Le commentaire écrit par Claude vaut pour le scénario de base. Dès qu'un curseur s'écarte de la base, la page l'indique clairement (« chiffres modifiés, le commentaire décrit le scénario de base ») et offre un bouton pour revenir. Une page hors ligne ne peut pas écrire sur le disque : un bouton « Copier mes modifications » produit un court texte qu'Éric colle à Claude, qui met à jour `analyse.json` et régénère les livrables. Les données manquantes et les hypothèses non confirmées sont visibles en tout temps, jamais cachées dans une annexe.
+
+### Les présentations
+
+Deux fichiers PowerPoint modifiables, générés à partir d'`analyse.json` (choix de Claude : PowerPoint plutôt que PDF, pour qu'Éric puisse retoucher avant d'envoyer).
+
+- **Associés** (interne) : tout le raisonnement, y compris le prix plafond, la stratégie de négociation, les scénarios écartés, le rendement consolidé du groupe.
+- **Partenaires passifs** (externe) : l'occasion, l'immeuble, le plan de repositionnement, le montage, les rendements vus du partenaire, les risques et les stress, la structure et les honoraires. Elle exclut par construction le prix plafond, la stratégie de négociation et le rendement consolidé interne. Elle porte une mention : projections, non une garantie de rendement. Toute sollicitation d'investisseurs relève du droit des valeurs mobilières; **le texte de cette présentation doit être validé par le conseiller juridique de 2L avant un premier envoi.**
+
+Identité visuelle : 2L Capital, sobre. Logo et couleurs à fournir; à défaut, gabarit neutre.
+
+### Rôle de Claude et limites
+
+Claude extrait, contrôle, explique, recommande et rédige. Claude ne calcule jamais un chiffre lui-même : tout montant du rapport ou d'une présentation provient d'une sortie du moteur. Claude n'invente aucune donnée manquante. Claude n'envoie rien à l'extérieur.
+
+### Vérification
+
+- Tests du moteur sur des valeurs connues : constante hypothécaire de 0,04845 à 3,80 % sur 40 ans; droits de mutation de 372 895,50 $ sur 10,5 M$ et de 112 896 $ sur 4 M$ au barème Montréal 2026; règle du loyer marchand plancher; prêt = moindre de RCD et RPV; garde-fous du verdict.
+- Un dossier de démonstration fictif, versé dans le dépôt, sert aux tests de bout en bout.
+- Validation hors dépôt : refaire le dossier Beaubien avec l'outil et rapprocher les résultats du classeur de septembre (RNE normalisé en place 341 128 $, prêt maximal sous RCD 7 594 196 $ à 90 %, valeur créée −2 576 557 $ au TGA de 4,25 %). Tout écart doit être expliqué.
+
+## Annexe — méthode de référence tirée des classeurs
+
+Les classeurs sources sont dans SharePoint (site « Immeubles en prospection ») et ne sont pas versés au dépôt. Ce qui suit en reprend la méthode, sans donnée de dossier.
+
+**Score 2L (Cruncher, juillet 2026).** Chaque critère est borné entre 0 et son maximum.
+
+| Critère | Max | Formule |
+|---|---|---|
+| Prix payé contre valeur | 25 | 12,5 + (TGA d'acquisition en place − TGA d'évaluation) ÷ TGA d'évaluation × 100 |
+| Potentiel de repositionnement | 20 | min(13; (RBP plein marché − RBP en place) ÷ RBP en place × 160) + min(7; baux échéant dans l'horizon ÷ logements × 7) |
+| Couverture de la dette | 15 | (RCD réel après refinancement − 0,85) ÷ 0,5 × 15 |
+| Levier obtenu | 10 | (prêt ÷ prix payé − 0,55) ÷ 0,3 × 10 |
+| Flux de trésorerie | 10 | (flux par porte par mois + 40) ÷ 140 × 10 |
+| Efficacité d'exploitation | 10 | (0,42 − ratio de dépenses au scénario de capture) ÷ 0,18 × 10 |
+| Résilience au stress | 10 | (RCD au scénario combiné − 0,70) ÷ 0,4 × 10 |
+| Rendement projeté | 10 | (TRI − 0,06) ÷ 0,16 × 10 |
+
+Verdicts du score : 78 et plus « ACHAT FORT »; 64 « SOLIDE »; 50 « MARGINAL »; 36 « FAIBLE »; sinon « PASSER ».
+
+**Valeurs par défaut.** Vacance 3 %. Indexation des revenus 2 % (Cruncher) ou 3 % (septembre) : retenir 3 %, modifiable. Inflation des dépenses 3 %. Frais de vente 3 %. Horizon de détention 5 ans. Frais de transaction 1 000 $/porte. Courtage à l'achat 1 % du prix. Chocs de stress : loyers −10 %, vacance 10 %, taux +2 points au renouvellement. Réserve suggérée : portage transitoire cumulé × 1,3, et trois ans du déficit du scénario combiné.
+
+**Financement (conventions de septembre 2026, à reconfirmer à chaque dossier).** Taux de test 3,80 %; taux réel assuré 4,25 %; amortissement 40 ans; RCD minimum 1,10; prime capitalisée 4,67 %. RPV par programme : APH 100 points 95 %, APH 70 points 95 %, APH 50 points 85 % (programme par défaut), SCHL standard 85 %, conventionnel 75 %. Phase transitoire type : RPV 75 %, 7,00 % intérêts seulement, frais d'entrée 1,5 %, 75 % des travaux financés, balance de vente à 5 % intérêts seulement.
+
+**Hypothèque.** Taux mensuel i = (1 + taux ÷ 2)^(1/6) − 1. Constante annuelle = 12 × i ÷ (1 − (1 + i)^(−12 × années)).
+
+**Droits de mutation.** Tranches (plafonds 62 900 $, 315 000 $, 552 300 $, 1 104 700 $, 2 136 500 $, 3 113 000 $, puis sans plafond). Montréal 2026 : 0,5 %, 1,0 %, 1,5 %, 2,0 %, 2,5 %, 3,5 %, 4,0 %. Palier 3 % : 0,5 %, 1,0 %, 1,5 %, puis 3,0 %. Provincial de base : 0,5 %, 1,0 %, puis 1,5 %. Barème à valider pour toute autre municipalité.
+
+**Chaîne de septembre.** RBP à un niveau de capture = revenus accessoires + loyers au pourcentage du potentiel. RBE = RBP × (1 − vacance). RNE normalisé = RBE − dépenses réelles déclarées − barèmes par porte − pourcentages du RBE. Coût total du projet = prix + frais de transaction + mutation + courtage + travaux + frais de négociation. Mise de fonds initiale = coût total − avance nette du prêt d'acquisition. Encaisse libérée = avance nette du refinancement − solde du prêt d'acquisition. Argent qui reste = mise de fonds − encaisse libérée. Équité = valeur − prêt brut final. Valeur créée = équité − argent qui reste.
+
+## Laissé au constructeur
+
+- Structure interne du moteur et format exact d'`analyse.json`.
+- Bibliothèque de graphiques ou SVG maison, tant que le rapport reste en un seul fichier hors ligne.
+- Technique de génération des fichiers PowerPoint.
+- Méthode de recherche du prix maximum (dichotomie ou autre).
+- Emballage de la compétence pour Cowork.
+
+## Questions ouvertes pour Éric
+
+1. Tes critères minimaux pour déposer une offre (voir « Prix maximum à offrir »).
+2. Ta structure habituelle avec des partenaires passifs.
+3. L'emplacement des dossiers d'analyse (proposition : `Immeubles en prospection/Immeubles/`, synchronisé par OneDrive).
+4. Pour le rendement consolidé du groupe : la marge d'Industrie Construction sur les travaux et la part de 2L dans Progim et dans Industrie Construction (facultatif).
