@@ -16,3 +16,6 @@ rapports-clients/_logiciel/python_portable.zip
 analyse-acquisition/node_modules/
 resultats.json
 .superpowers/
+analyse-acquisition/demo/**/rapport.html
+analyse-acquisition/demo/**/*.pptx
+analyse-acquisition/demo/**/historique/
