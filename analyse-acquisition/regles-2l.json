@@ -270,7 +270,7 @@
       "nom": {
         "valeur": "Montréal 2026",
         "source": "montreal.ca, droits sur les mutations immobilières, mis à jour le 12 janvier 2026",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       },
       "plafonds": {
         "valeur": [
@@ -282,7 +282,7 @@
           3113000
         ],
         "source": "montreal.ca, droits sur les mutations immobilières, mis à jour le 12 janvier 2026",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       },
       "taux": {
         "valeur": [
@@ -295,19 +295,19 @@
           0.04
         ],
         "source": "montreal.ca, droits sur les mutations immobilières, mis à jour le 12 janvier 2026",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       },
       "facteur_comparatif": {
         "valeur": 1,
         "source": "montreal.ca, droits sur les mutations immobilières, mis à jour le 12 janvier 2026",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       }
     },
     "palier_3": {
       "nom": {
         "valeur": "Municipalité avec palier à 3 %",
         "source": "Cruncher 2L, juillet 2026 — à valider pour la municipalité",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       },
       "plafonds": {
         "valeur": [
@@ -319,7 +319,7 @@
           3113000
         ],
         "source": "Cruncher 2L, juillet 2026 — à valider pour la municipalité",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       },
       "taux": {
         "valeur": [
@@ -332,19 +332,19 @@
           0.03
         ],
         "source": "Cruncher 2L, juillet 2026 — à valider pour la municipalité",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       },
       "facteur_comparatif": {
         "valeur": 1,
         "source": "Cruncher 2L, juillet 2026 — à valider pour la municipalité",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       }
     },
     "provincial": {
       "nom": {
         "valeur": "Barème provincial de base",
         "source": "Loi concernant les droits sur les mutations immobilières — à valider pour la municipalité",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       },
       "plafonds": {
         "valeur": [
@@ -356,7 +356,7 @@
           3113000
         ],
         "source": "Loi concernant les droits sur les mutations immobilières — à valider pour la municipalité",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       },
       "taux": {
         "valeur": [
@@ -369,12 +369,12 @@
           0.015
         ],
         "source": "Loi concernant les droits sur les mutations immobilières — à valider pour la municipalité",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       },
       "facteur_comparatif": {
         "valeur": 1,
         "source": "Loi concernant les droits sur les mutations immobilières — à valider pour la municipalité",
-        "date": "2026-01-12"
+        "date": "2026-09-14"
       }
     }
   },

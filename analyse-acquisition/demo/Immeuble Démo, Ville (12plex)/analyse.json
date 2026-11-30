@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "meta": {
+    "date_analyse": "2026-11-30",
+    "analyste": "Démonstration",
+    "sources": [
+      "Dossier fictif servant aux tests et à la démonstration"
+    ]
+  },
+  "immeuble": {
+    "nom": "Immeuble Démo",
+    "adresse": "100 rue Fictive",
+    "municipalite": "Ville",
+    "logements": 12,
+    "annee_construction": 1975,
+    "description": "Immeuble fictif de 12 logements, brique, 3 étages, chauffage électrique aux frais des locataires.",
+    "evaluation_municipale": {
+      "valeur": 1900000,
+      "source": "Rôle d'évaluation (fictif)",
+      "etat": "confirme"
+    },
+    "bareme_mutation": "montreal_2026"
+  },
+  "unites": [
+    {
+      "id": "1",
+      "type": "3½",
+      "loyer": 900,
+      "echeance": "2027-06-30",
+      "occupation_depuis": "2019-07-01"
+    },
+    {
+      "id": "2",
+      "type": "3½",
+      "loyer": 900,
+      "echeance": "2027-06-30",
+      "occupation_depuis": "2019-07-01"
+    },
+    {
+      "id": "3",
+      "type": "3½",
+      "loyer": 900,
+      "echeance": "2027-06-30",
+      "occupation_depuis": "2019-07-01"
+    },
+    {
+      "id": "4",
+      "type": "3½",
+      "loyer": 900,
+      "echeance": "2027-06-30",
+      "occupation_depuis": "2019-07-01"
+    },
+    {
+      "id": "5",
+      "type": "3½",
+      "loyer": 900,
+      "echeance": "2027-06-30",
+      "occupation_depuis": "2019-07-01"
+    },
+    {
+      "id": "6",
+      "type": "3½",
+      "loyer": 900,
+      "echeance": "2027-06-30",
+      "occupation_depuis": "2019-07-01"
+    },
+    {
+      "id": "7",
+      "type": "4½",
+      "loyer": 1100,
+      "echeance": "2027-06-30",
+      "occupation_depuis": "2019-07-01"
+    },
+    {
+      "id": "8",
+      "type": "4½",
+      "loyer": 1100,
+      "echeance": "2027-06-30",
+      "occupation_depuis": "2019-07-01"
+    },
+    {
+      "id": "9",
+      "type": "4½",
+      "loyer": 1100
+    },
+    {
+      "id": "10",
+      "type": "4½",
+      "loyer": 1100
+    },
+    {
+      "id": "11",
+      "type": "4½",
+      "loyer": 1100
+    },
+    {
+      "id": "12",
+      "type": "4½",
+      "loyer": 0,
+      "note": "Vacant"
+    }
+  ],
+  "loyers_marche": {
+    "3½": {
+      "valeur": 1100,
+      "source": "Comparables du secteur (fictif)",
+      "etat": "hypothese"
+    },
+    "4½": {
+      "valeur": 1400,
+      "source": "Comparables du secteur (fictif)",
+      "etat": "hypothese"
+    }
+  },
+  "revenus_accessoires": [
+    {
+      "nom": "Stationnement",
+      "mensuel": 300
+    }
+  ],
+  "depenses": {
+    "taxes_municipales": {
+      "valeur": 18000,
+      "source": "Compte de taxes 2026 (fictif)",
+      "etat": "confirme"
+    },
+    "taxes_scolaires": {
+      "valeur": 1500,
+      "source": "Compte de taxes scolaires (fictif)",
+      "etat": "confirme"
+    },
+    "assurance": {
+      "valeur": 9000,
+      "source": "Déclaré par le vendeur",
+      "etat": "declare"
+    },
+    "energie": {
+      "valeur": 2500,
+      "source": "Déclaré par le vendeur",
+      "etat": "declare"
+    }
+  },
+  "acquisition": {
+    "prix_demande": 2300000,
+    "prix_vise": 2100000,
+    "date_cloture": "2027-03-01",
+    "travaux": [
+      {
+        "nom": "Rénovations des logements repris",
+        "montant": 60000,
+        "mois": 6
+      }
+    ]
+  },
+  "hypotheses": {
+    "tga_evaluation": {
+      "valeur": 0.0425,
+      "source": "Repère 2L : actif semi-optimisé",
+      "etat": "hypothese"
+    },
+    "capture_cible": 0.9,
+    "horizon_capture_mois": 18,
+    "horizon_detention_ans": 5,
+    "tga_vise": 0.045,
+    "tri_vise": 0.15
+  },
+  "scenarios": [
+    {
+      "id": "A",
+      "nom": "Transitoire puis APH 50",
+      "base": true,
+      "etapes": [
+        {
+          "type": "pret",
+          "mois": 0,
+          "nom": "Prêt transitoire",
+          "programme": null,
+          "rpv_prix": 0.75,
+          "taux": 0.07,
+          "amortissement_ans": 0,
+          "frais_pct": 0.015,
+          "part_travaux_financee": 0.75,
+          "terme_ans": 2
+        },
+        {
+          "type": "refinancement",
+          "mois": 18,
+          "nom": "Refinancement APH Select 50",
+          "programme": "aph_50",
+          "base_rpv": "valeur_economique",
+          "frais": 8000,
+          "terme_ans": 5
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "nom": "Transitoire, balance de vente, puis APH 50",
+      "base": false,
+      "etapes": [
+        {
+          "type": "pret",
+          "mois": 0,
+          "nom": "Prêt transitoire",
+          "programme": null,
+          "rpv_prix": 0.75,
+          "taux": 0.07,
+          "amortissement_ans": 0,
+          "frais_pct": 0.015,
+          "part_travaux_financee": 0.75,
+          "terme_ans": 2
+        },
+        {
+          "type": "balance_vente",
+          "mois": 0,
+          "nom": "Balance de vente",
+          "montant": 200000,
+          "taux": 0.05,
+          "rembourse_au_refinancement": true
+        },
+        {
+          "type": "refinancement",
+          "mois": 18,
+          "nom": "Refinancement APH Select 50",
+          "programme": "aph_50",
+          "base_rpv": "valeur_economique",
+          "frais": 8000,
+          "terme_ans": 5
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "nom": "APH 50 à l'achat",
+      "base": false,
+      "etapes": [
+        {
+          "type": "pret",
+          "mois": 0,
+          "nom": "APH Select 50 à l'achat",
+          "programme": "aph_50",
+          "terme_ans": 5
+        }
+      ]
+    }
+  ],
+  "partenaires": {
+    "modele": "prioritaire",
+    "part_passifs": 0.8,
+    "rendement_prioritaire": 0.08,
+    "partage_surplus_passifs": 0.7,
+    "refinancement_capital_passifs_dabord": true,
+    "portage_par_2l": true,
+    "honoraires_acquisition_pct": 0,
+    "honoraires_gestion_actifs_pct": 0
+  },
+  "regles": {},
+  "donnees_manquantes": [
+    {
+      "donnee": "Échéances des baux des unités 9 à 11",
+      "criticite": "bloquant",
+      "pourquoi": "Détermine le calendrier de capture des loyers."
+    },
+    {
+      "donnee": "Ancienneté des locataires des unités 9 à 11",
+      "criticite": "bloquant",
+      "pourquoi": "Art. 1959.1 C.c.Q. : protection de certains locataires âgés de longue date."
+    },
+    {
+      "donnee": "Coûts d'énergie réels (factures)",
+      "criticite": "important",
+      "pourquoi": "Le montant est déclaré par le vendeur, sans pièce."
+    }
+  ],
+  "commentaire": {
+    "recommandation": "",
+    "raisons": [],
+    "conditions_offre": [],
+    "negociation": [],
+    "points_attention": []
+  }
+}

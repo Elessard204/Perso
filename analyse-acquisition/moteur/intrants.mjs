@@ -1,0 +1,139 @@
+// Lecture des intrants : valeurs sourcées, fusion des règles, validation.
+
+function estObjet(x) {
+  return x !== null && typeof x === 'object' && !Array.isArray(x);
+}
+
+function estSourcee(x) {
+  return estObjet(x) && Object.prototype.hasOwnProperty.call(x, 'valeur');
+}
+
+// Déballe une valeur sourcée : nombre, { valeur, source, etat } ou absent.
+export function v(x) {
+  if (x === undefined || x === null) return null;
+  if (estSourcee(x)) return x.valeur === undefined ? null : x.valeur;
+  return x;
+}
+
+// Copie profonde où chaque valeur sourcée est remplacée par sa valeur brute.
+export function deballer(x) {
+  if (estSourcee(x)) return deballer(v(x));
+  if (Array.isArray(x)) return x.map(deballer);
+  if (estObjet(x)) {
+    const o = {};
+    for (const k of Object.keys(x)) if (!k.startsWith('_')) o[k] = deballer(x[k]);
+    return o;
+  }
+  return x === undefined ? null : x;
+}
+
+function fusionProfonde(base, ajout) {
+  if (!estObjet(base) || !estObjet(ajout)) return ajout === undefined ? base : ajout;
+  const o = { ...base };
+  for (const k of Object.keys(ajout)) o[k] = fusionProfonde(base[k], ajout[k]);
+  return o;
+}
+
+// Règles par défaut + surcharges du dossier, le tout déballé.
+export function fusionnerRegles(reglesDefaut, surcharges) {
+  return fusionProfonde(deballer(reglesDefaut), deballer(surcharges ?? {}));
+}
+
+function nombre(x) {
+  return typeof x === 'number' && Number.isFinite(x);
+}
+
+// Valide une analyse déjà déballée. Retourne la liste des erreurs (vide si valide).
+export function valider(a, r) {
+  const e = [];
+  const unites = Array.isArray(a.unites) ? a.unites : [];
+  if (unites.length === 0) e.push('Aucune unité au rôle des loyers.');
+  const logements = a.immeuble?.logements;
+  if (unites.length > 0 && nombre(logements) && logements !== unites.length) {
+    e.push(`Le nombre d'unités (${unites.length}) ne correspond pas à immeuble.logements (${logements}).`);
+  }
+  const marche = a.loyers_marche ?? {};
+  const typesSignales = new Set();
+  for (const u of unites) {
+    if (!nombre(u.loyer)) e.push(`Loyer manquant à l'unité « ${u.id} » (inscrire 0 pour une unité vacante).`);
+    else if (u.loyer < 0) e.push(`Loyer négatif à l'unité « ${u.id} ».`);
+    if (!nombre(marche[u.type]) && !typesSignales.has(u.type)) {
+      typesSignales.add(u.type);
+      e.push(`Typologie « ${u.type} » sans loyer marchand.`);
+    }
+  }
+  if (!nombre(a.acquisition?.prix_demande) || a.acquisition.prix_demande <= 0) e.push('Prix demandé manquant.');
+  if (a.acquisition?.prix_vise !== null && a.acquisition?.prix_vise !== undefined
+      && (!nombre(a.acquisition.prix_vise) || a.acquisition.prix_vise <= 0)) {
+    e.push('Prix visé invalide.');
+  }
+  const h = a.hypotheses ?? {};
+  if (!nombre(h.tga_evaluation) || h.tga_evaluation <= 0) e.push('tga_evaluation doit être supérieur à 0.');
+  if (!nombre(h.capture_cible) || h.capture_cible < 0 || h.capture_cible > 1.5) e.push('capture_cible doit être entre 0 et 1,5.');
+  if (!nombre(h.horizon_capture_mois) || h.horizon_capture_mois < 0) e.push('horizon_capture_mois doit être un nombre de mois positif ou nul.');
+  const bareme = a.immeuble?.bareme_mutation;
+  if (!r.mutation?.[bareme]) e.push(`Barème de mutation inconnu « ${bareme} ».`);
+  const scenarios = Array.isArray(a.scenarios) ? a.scenarios : [];
+  if (scenarios.length === 0) e.push('Aucun scénario de financement.');
+  else {
+    const bases = scenarios.filter((s) => s.base === true).length;
+    if (bases === 0) e.push('Aucun scénario marqué « base ».');
+    if (bases > 1) e.push('Plusieurs scénarios marqués « base ».');
+  }
+  const typesEtape = ['pret', 'balance_vente', 'refinancement'];
+  for (const s of scenarios) {
+    for (const et of s.etapes ?? []) {
+      if (!typesEtape.includes(et.type)) e.push(`Scénario « ${s.id} » : type d'étape inconnu « ${et.type} ».`);
+      if (et.programme !== null && et.programme !== undefined && !r.financement?.programmes?.[et.programme]) {
+        e.push(`Scénario « ${s.id} » : programme inconnu « ${et.programme} ».`);
+      }
+      if (et.type === 'refinancement' && !et.programme) e.push(`Scénario « ${s.id} » : le refinancement doit nommer un programme.`);
+      if (et.type === 'refinancement' && (!nombre(et.mois) || et.mois < 1 || et.mois > 120)) {
+        e.push(`Scénario « ${s.id} » : le mois du refinancement doit être entre 1 et 120.`);
+      }
+    }
+    if ((s.etapes ?? []).filter((et) => et.type === 'refinancement').length > 2) {
+      e.push(`Scénario « ${s.id} » : au plus deux refinancements.`);
+    }
+  }
+  return e;
+}
+
+// Déballe l'analyse, fusionne les règles et valide. Lève une erreur lisible si l'analyse est invalide.
+export function preparer(analyse, reglesDefaut) {
+  const a = deballer(analyse);
+  const r = fusionnerRegles(reglesDefaut, analyse?.regles);
+  a.unites = Array.isArray(a.unites) ? a.unites : [];
+  a.revenus_accessoires = Array.isArray(a.revenus_accessoires) ? a.revenus_accessoires : [];
+  a.depenses = a.depenses ?? {};
+  a.acquisition = a.acquisition ?? {};
+  a.acquisition.travaux = Array.isArray(a.acquisition.travaux) ? a.acquisition.travaux : [];
+  a.hypotheses = a.hypotheses ?? {};
+  a.immeuble = a.immeuble ?? {};
+  const erreurs = valider(a, r);
+  if (erreurs.length > 0) throw new Error(`Analyse invalide :\n- ${erreurs.join('\n- ')}`);
+  if (!nombre(a.hypotheses.horizon_detention_ans)) a.hypotheses.horizon_detention_ans = r.projection.horizon_detention_ans;
+  a.hypotheses.horizon_detention_ans = Math.min(10, Math.max(1, Math.round(a.hypotheses.horizon_detention_ans)));
+  return { a, r };
+}
+
+// Règles dont la date dépasse `moisMax` mois avant la date de l'analyse.
+export function reglesPerimees(reglesDefaut, dateAnalyse, moisMax = 6) {
+  const ref = new Date(`${dateAnalyse}T00:00:00Z`);
+  if (Number.isNaN(ref.getTime())) return [];
+  const limite = new Date(ref);
+  limite.setUTCMonth(limite.getUTCMonth() - moisMax);
+  const sortie = [];
+  const parcourir = (x, chemin) => {
+    if (estSourcee(x)) {
+      if (typeof x.date === 'string') {
+        const d = new Date(`${x.date}T00:00:00Z`);
+        if (!Number.isNaN(d.getTime()) && d < limite) sortie.push({ chemin, date: x.date });
+      }
+      return;
+    }
+    if (estObjet(x)) for (const k of Object.keys(x)) if (!k.startsWith('_')) parcourir(x[k], chemin ? `${chemin}.${k}` : k);
+  };
+  parcourir(reglesDefaut, '');
+  return sortie;
+}
