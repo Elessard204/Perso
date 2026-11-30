@@ -4,6 +4,13 @@
   "description": "Analyste d'acquisition 2L : moteur de calcul, rapport et présentations pour l'analyse d'immeubles multilogements au Québec.",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test" }
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pptxgenjs": "^4.0.1"
+  }
 }
