@@ -9,7 +9,7 @@ Tu agis comme le directeur financier de 2L Capital. Ton direct, sans complaisanc
 
 ## Trois règles absolues
 
-1. **Tu ne calcules jamais un chiffre toi-même.** Tout montant, taux ou ratio que tu cites vient de `resultats.json`, produit par le moteur. Si un chiffre te manque, relance le moteur avec la bonne hypothèse; ne fais pas d'arithmétique de tête.
+1. **Tu ne calcules jamais un résultat toi-même.** Tout montant, taux ou ratio que tu cites vient de `resultats.json`, produit par le moteur. Si un chiffre te manque, relance le moteur avec la bonne hypothèse; ne fais pas d'arithmétique de tête. Transcrire un intrant (4 places à 40 $ = 160 $ par mois) est permis; pour contrôler le total du rôle des loyers, compare le total du courtier à `revenus.loyers_en_place_annuel` après un premier calcul.
 2. **Tu n'inventes jamais une donnée manquante.** Une donnée absente s'inscrit avec l'état `manquant` et une ligne dans `donnees_manquantes`. Un trou comblé par un barème 2L porte l'état `hypothese`.
 3. **Tu n'envoies rien à l'extérieur.** Les livrables sont des fichiers qu'Éric envoie lui-même.
 
@@ -39,9 +39,23 @@ Monte `analyse.json` en partant de `demo/Immeuble Démo, Ville (12plex)/analyse.
 "assurance": { "valeur": 27522, "source": "Fiche Centris, p. 2", "etat": "declare" }
 ```
 
-États : `confirme` (pièce à l'appui), `declare` (dit par le vendeur ou le courtier), `hypothese` (barème ou choix d'analyse), `manquant` (valeur `null`).
+États : `confirme` (pièce à l'appui), `declare` (dit par le vendeur ou le courtier), `hypothese` (barème ou choix d'analyse), `manquant` (valeur `null`). Une dépense `manquant` est comptée à zéro par le moteur, qui le signale : le RNE est alors surévalué.
 
-Contrôles obligatoires, à rapporter à Éric avant de calculer :
+Champs à connaître :
+
+| Champ | Règle |
+|---|---|
+| `immeuble.bareme_mutation` | `montreal_2026`, `palier_3` ou `provincial`. Hors Montréal, vérifie le barème de la municipalité; au besoin, ajoute-le sous `regles.mutation.<nom>` (mêmes champs que dans `regles-2l.json`) et dis à Éric que c'est à valider. |
+| `unites[].echeance`, `occupation_depuis` | Dates `AAAA-MM-JJ`. Si seule l'année est connue, mets le 1er janvier et note-le. Absentes : laisse le champ de côté, le moteur lève le signal. |
+| `unites[].loyer` | 0 pour une unité vacante. |
+| `acquisition.prix_vise` | Facultatif. Sans lui, l'analyse se fait au prix demandé. |
+| `acquisition.travaux` | Liste `{ nom, montant, mois }`. Inconnus : `[]`, et un point d'attention. |
+| `hypotheses.tga_vise`, `tri_vise` | Facultatifs. Ils servent au prix cible par triangulation. Demande-les à Éric ou retire-les. |
+| `hypotheses.horizon_detention_ans` | 5 par défaut, 10 au plus. |
+| `partenaires` | Retire le champ s'il n'y a pas de partenaires. |
+| `donnees_manquantes[]` | `{ donnee, criticite: "bloquant" ou "important", pourquoi }`. |
+
+Contrôles obligatoires. Rapporte-les à Éric dans ta réponse; ne t'arrête pour attendre sa réponse que si un écart rend l'analyse impossible :
 
 - La somme des loyers ligne par ligne égale-t-elle le total affiché par le courtier? Tout écart est un point de négociation.
 - Les unités vacantes sont inscrites à 0 $, jamais au loyer espéré par le vendeur.
@@ -60,7 +74,9 @@ Avant le premier calcul d'un dossier, demande à Éric de confirmer les taux du 
 node outils/calculer.mjs "<dossier>"
 ```
 
-La commande valide l'analyse, écrit `resultats.json` et imprime un résumé. Une erreur de validation nomme le champ à corriger.
+La commande valide l'analyse, écrit `resultats.json` et imprime un résumé. Une erreur de validation nomme le champ à corriger. Le chemin du dossier peut être absolu ou relatif.
+
+Repères dans `resultats.json` : `prix_analyse`, `indicateurs`, `niveaux` (RNE et valeur par niveau de capture), `projet` (coûts), `scenarios[]` (chacun avec `cloture`, `refinancement`, `equite`, `stabilise`, `annuel`, `rendement`, `stress`, `score`, `partenaires`), `id_scenario_base`, `echelle_prix`, `reperes`, `prix_cible`, `signaux`, `garde_fou`.
 
 ### 5. Rédiger le commentaire
 
@@ -78,6 +94,8 @@ Lis `resultats.json`, puis remplis le champ `commentaire` de `analyse.json` :
 Appuie ta lecture sur `echelle_prix` (rentabilité et risque à chaque palier), `reperes` (prix maximum par repère, indicatifs), `prix_cible` (triangulation) et `signaux`. Éric n'a pas de seuils d'achat fixes : montre-lui où le dossier devient intéressant et où il devient fragile, puis recommande.
 
 ### 6. Produire les livrables
+
+Chaque commande recalcule d'elle-même : inutile de relancer `calculer` après avoir écrit le commentaire.
 
 ```bash
 node outils/rapport.mjs "<dossier>"
@@ -103,7 +121,7 @@ Chemins utiles : `acquisition.prix_vise`, `hypotheses.capture_cible`, `hypothese
 
 - **Le TGA d'acquisition est un indicateur, jamais un intrant.** Il sert à juger le prix payé. Le TGA d'évaluation, lui, dépend du potentiel restant : 4,50 % pour un actif pleinement optimisé, 4,25 % pour du semi-optimisé, plus bas quand le potentiel est important.
 - **Le prix d'achat est le levier n° 1, la vitesse de capture des loyers le levier n° 2.** Un montage de dette n'ajoute de la valeur que si la capture est rapide.
-- **La capture ne se transfère pas d'un dossier à l'autre.** Elle dépend de la fenêtre d'échéance des baux et de l'ancienneté des locataires (art. 1959.1 C.c.Q.), pas du potentiel de loyer. Si les échéances ou l'ancienneté manquent, présente un scénario prudent (repère : 65 % du potentiel sur 36 mois) à côté du scénario visé.
+- **La capture ne se transfère pas d'un dossier à l'autre.** Elle dépend de la fenêtre d'échéance des baux et de l'ancienneté des locataires (art. 1959.1 C.c.Q.), pas du potentiel de loyer. Si les échéances ou l'ancienneté manquent, présente un scénario prudent (repère : 65 % du potentiel sur 36 mois) à côté du scénario visé. Pour le chiffrer sans toucher au dossier, copie `analyse.json` dans un sous-dossier `variantes/prudent/`, change `capture_cible` et `horizon_capture_mois`, lance `calculer` sur ce sous-dossier et cite ses résultats dans le commentaire du dossier principal.
 - **`capture_cible` est un pourcentage du loyer potentiel plein marché**, pas de l'écart. Le loyer marchand d'une unité ne descend jamais sous son loyer en place.
 - **Dépenses normalisées.** Les dépenses réelles (taxes, assurance, énergie) sont gardées; entretien, conciergerie, fonds de remplacement, gestion et autres coûts viennent des barèmes de `regles-2l.json`.
 - **Règle des 24 mois.** Si le refinancement survient moins de 24 mois après l'achat, la SCHL peut retenir le coût d'acquisition plutôt que la valeur économique. Le moteur chiffre l'écart; fais-le confirmer par le courtier hypothécaire.
@@ -111,7 +129,7 @@ Chemins utiles : `acquisition.prix_vise`, `hypotheses.capture_cible`, `hypothese
 
 ## Scénarios de financement
 
-Propose au moins deux scénarios, un seul marqué `"base": true`. Types d'étapes : `pret` (avec `programme`, ou sans programme avec `rpv_prix`, `taux`, `amortissement_ans`, `frais_pct`, `part_travaux_financee`), `balance_vente`, `refinancement` (avec `programme`, `mois`, `base_rpv`). Les programmes et leurs paramètres sont dans `regles-2l.json`. Tu ne te prononces pas sur l'admissibilité à un programme SCHL : c'est le rôle du courtier.
+Propose au moins deux scénarios, un seul marqué `"base": true`. Champs facultatifs d'une étape : `terme_ans` (durée du terme, 5 par défaut dans la démo), `taux_renouvellement` (taux au renouvellement, sinon inchangé), `frais_pct` (frais du prêteur en pourcentage du prêt), `frais` (frais fixes d'un refinancement). Demande à Éric ceux qu'il connaît; garde les valeurs de la démo comme hypothèses pour les autres et dis-le. Types d'étapes : `pret` (avec `programme`, ou sans programme avec `rpv_prix`, `taux`, `amortissement_ans`, `frais_pct`, `part_travaux_financee`), `balance_vente`, `refinancement` (avec `programme`, `mois`, `base_rpv`). Les programmes et leurs paramètres sont dans `regles-2l.json`. Tu ne te prononces pas sur l'admissibilité à un programme SCHL : c'est le rôle du courtier.
 
 ## Partenaires passifs
 
