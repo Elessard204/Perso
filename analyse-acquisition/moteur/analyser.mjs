@@ -7,6 +7,7 @@ import { simulerScenario } from './scenario.mjs';
 import { rendement } from './rendement.mjs';
 import { stress, reserveStress } from './stress.mjs';
 import { score, signaux, echellePrix, reperes, prixCible } from './decision.mjs';
+import { partagePourScenario } from './partenaires.mjs';
 
 export function analyser(analyse, reglesDefaut) {
   const { a, r } = preparer(analyse, reglesDefaut);
@@ -36,7 +37,8 @@ export function analyser(analyse, reglesDefaut) {
   const scenarios = a.scenarios.map((s) => {
     const c = s === scenarioBase ? calculerAuPrix(prixAnalyse) : calculer(s, prixAnalyse);
     return { ...c.sim, rendement: c.rend, stress: c.lignesStress, reserve_stress: reserveStress(c.lignesStress),
-      score: score(c.sim, c.rend, c.lignesStress, rev, c.ind, prixAnalyse, c.ctx), partenaires: null };
+      score: score(c.sim, c.rend, c.lignesStress, rev, c.ind, prixAnalyse, c.ctx),
+      partenaires: a.partenaires ? partagePourScenario(c.sim, c.rend, prixAnalyse, a.partenaires) : null };
   });
 
   const base = calculerAuPrix(prixAnalyse);
