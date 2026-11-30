@@ -1,6 +1,6 @@
 # Analyste d'acquisition 2L — document de conception
 
-Date : 30 novembre 2026. Statut : en attente d'approbation.
+Date : 30 novembre 2026. Statut : en attente d'approbation. Réponses d'Éric aux questions ouvertes intégrées le 30 novembre 2026.
 
 ## Intention
 
@@ -11,7 +11,7 @@ L'outil doit se comporter comme un directeur financier interne : on lui remet le
 ## Buts
 
 1. Passer des documents du courtier à une analyse complète en une séance, sans retaper les chiffres.
-2. Produire un rapport qui tranche : verdict, prix maximum à offrir, montage recommandé, risques, données à exiger.
+2. Produire un rapport qui éclaire la décision : verdict, rentabilité et risque selon le prix offert, montage recommandé, points d'attention, données à exiger.
 3. Comparer côte à côte plusieurs scénarios de financement et de refinancement, avec les flux de trésorerie sur 10 ans.
 4. Garder chaque analyse regroupée dans un seul dossier, avec ses intrants, ses sources et ses livrables.
 5. Générer deux présentations à partir de l'analyse : une pour les associés, une pour des partenaires passifs.
@@ -31,7 +31,7 @@ L'outil doit se comporter comme un directeur financier interne : on lui remet le
 - Un chiffre du rapport qui ne vient pas du moteur de calcul, ou deux livrables qui affichent des chiffres différents pour le même dossier.
 - Un verdict favorable sur un immeuble qui ne couvre pas sa dette. Le Cruncher actuel classe « SOLIDE » (67/100) un dossier dont le RCD après refinancement est de 0,98 et le flux négatif.
 - Une donnée inventée pour combler un trou du listing. Ce qui manque doit apparaître comme manquant.
-- Une présentation aux partenaires qui laisse fuir le prix plafond ou la stratégie de négociation.
+- Une présentation aux partenaires qui laisse fuir l'échelle de prix ou la stratégie de négociation.
 - Des données de dossiers réels versées dans le dépôt Git.
 
 ## Contraintes
@@ -103,7 +103,7 @@ La méthode fusionne les deux générations de classeurs. Quand elles divergent,
 
 **Base du refinancement (choix de Claude, conforme aux classeurs de septembre).** Le prêt de refinancement est calculé sur le RNE normalisé 2L au niveau de capture atteint au mois du refinancement. La valeur créée et l'argent qui reste sont mesurés à ce même moment; l'horizon de détention sert au TRI et au multiple.
 
-**Scénarios de financement.** Chaque scénario a ses propres résultats complets, y compris son prix maximum et son score. Un des scénarios est désigné « scénario de base » dans `analyse.json` : Claude le recommande, Éric le confirme. L'en-tête du rapport, le verdict et le commentaire portent sur lui. Un scénario est une suite d'étapes datées en mois : prêt d'acquisition (conventionnel, transitoire, assuré), balance de vente optionnelle, refinancement au mois N sous un programme donné, renouvellement de terme (aux 5 ans par défaut, avec un taux de renouvellement), second refinancement optionnel. Le rapport en compare jusqu'à quatre côte à côte. Modèles de départ fournis : achat assuré direct; transitoire puis refinancement APH; conventionnel puis refinancement; avec ou sans balance de vente. La règle des 24 mois (la SCHL peut retenir le coût d'acquisition plutôt que la valeur économique si le refinancement survient trop tôt) est un interrupteur du scénario, et le rapport montre l'effet des deux cas.
+**Scénarios de financement.** Chaque scénario a ses propres résultats complets, y compris son score. Un des scénarios est désigné « scénario de base » dans `analyse.json` : Claude le recommande, Éric le confirme. L'en-tête du rapport, le verdict et le commentaire portent sur lui. Un scénario est une suite d'étapes datées en mois : prêt d'acquisition (conventionnel, transitoire, assuré), balance de vente optionnelle, refinancement au mois N sous un programme donné, renouvellement de terme (aux 5 ans par défaut, avec un taux de renouvellement), second refinancement optionnel. Le rapport en compare jusqu'à quatre côte à côte. Modèles de départ fournis : achat assuré direct; transitoire puis refinancement APH; conventionnel puis refinancement; avec ou sans balance de vente. La règle des 24 mois (la SCHL peut retenir le coût d'acquisition plutôt que la valeur économique si le refinancement survient trop tôt) est un interrupteur du scénario, et le rapport montre l'effet des deux cas.
 
 **Flux de trésorerie.** Le moteur calcule mois par mois sur 120 mois (capture graduelle des loyers, portage de la phase transitoire, indexation des revenus et des dépenses, amortissement réel, événements de refinancement) et présente les résultats par année. Le Cruncher approximait l'année 1 par une formule; le calcul mensuel la remplace.
 
@@ -113,14 +113,16 @@ Déroulement de la capture (choix de Claude) : si les échéances de baux sont c
 
 **Stress.** Baisse des loyers, vacance de crise, hausse de taux au renouvellement, capture échouée, et les trois premiers combinés. Réserve de liquidités suggérée.
 
-**Décision.** Trois sorties s'ajoutent à ce que font les classeurs.
+**Décision.** Éric n'a pas de seuils d'achat fixes (réponse du 30 novembre 2026) : il cherche la meilleure rentabilité possible, une lecture claire du risque et les points à surveiller. L'outil ne calcule donc pas un prix plafond unique imposé par des règles.
 
-- *Prix maximum à offrir.* Le moteur cherche, pour chaque critère d'achat, le prix le plus élevé qui le respecte, puis retient le plus bas. Le rapport montre le prix plafond par critère et lequel est limitant. Critères par défaut proposés par Claude, **à valider par Éric** : valeur créée au refinancement ≥ 0 au TGA de référence; RCD réel après refinancement ≥ 1,00; TRI ≥ 15 % sur 5 ans; multiple ≥ 2,0× sur 5 ans (repère déjà inscrit au Cruncher).
-- *Décision d'en-tête.* Distincte du score. Elle compare le prix visé (ou, à défaut, le prix demandé) au prix maximum du scénario de base : « OFFRIR » si le prix visé est sous le plafond; « OFFRIR AU PLUS X $ » si le prix demandé dépasse le plafond mais que l'écart est de 15 % ou moins; « PASSER AU PRIX DEMANDÉ » au-delà. Le seuil de 15 % est un choix de Claude, modifiable dans les règles.
+- *Échelle de prix.* Pour une série de paliers de prix, du prix demandé jusqu'à environ 20 % en dessous (pas et étendue modifiables), le moteur recalcule le scénario de base et sort côte à côte la rentabilité (TRI, multiple, flux par porte, valeur créée) et le risque (RCD réel après refinancement, RCD au stress combiné, argent qui reste dans le projet, mise de fonds). Le prix visé par Éric, s'il existe, est un des paliers.
+- *Repères.* Quatre repères sont affichés comme points de comparaison, jamais comme règles bloquantes : valeur créée au refinancement ≥ 0; RCD réel après refinancement ≥ 1,00; TRI ≥ 15 % sur 5 ans; multiple ≥ 2,0× sur 5 ans. Ce sont des propositions de Claude, modifiables dans les règles et par dossier. Pour chaque repère, le moteur donne le prix le plus élevé qui le respecte.
+- *Points d'attention.* Liste des risques propres au dossier, classés par gravité, chacun avec ce qu'il faut vérifier ou négocier. Le moteur fournit les signaux chiffrés (portage négatif, contrainte RCD, dépendance à la capture, sensibilité au taux de renouvellement, règle des 24 mois, écart entre prix et évaluation municipale); Claude ajoute ceux qui viennent des documents (état de l'immeuble, baux, données manquantes).
+- *Décision d'en-tête.* Rédigée par Claude à partir de l'échelle de prix et des points d'attention : une recommandation en une ligne (offrir, à quel ordre de prix, sous quelles conditions, ou passer) suivie de ses raisons. Seul garde-fou ferme : si le RCD réel après refinancement du scénario de base est sous 1,00 au prix analysé, la recommandation ne peut pas être favorable à ce prix.
 - *Score 2L sur 100.* Les huit critères et leur pondération du Cruncher sont repris, avec un ajout : des garde-fous plafonnent le verdict. Si le RCD réel après refinancement est sous 1,00, ou si la valeur créée est négative au TGA de référence, le verdict ne peut pas dépasser « MARGINAL », quel que soit le pointage. Le rapport affiche le pointage et la raison du plafonnement.
-- *Rendement consolidé du groupe* (encadré séparé, version interne seulement) : les honoraires de gestion captés par Progim et les travaux confiés à Industrie Construction, que le Cruncher mentionnait sans les chiffrer. Les intrants (taux d'honoraires, marge sur travaux, part de 2L dans chaque entité) sont facultatifs; sans eux, l'encadré n'apparaît pas.
+- *Rendement consolidé du groupe.* Désactivé en version 1 à la demande d'Éric. Le format d'`analyse.json` réserve des champs facultatifs (taux d'honoraires, marge sur travaux, part de 2L dans chaque entité) pour l'activer plus tard sans refonte.
 
-**Partenaires passifs.** Le moteur répartit les flux et le produit de sortie entre le commandité (2L) et les partenaires passifs selon une structure paramétrable : part de l'équité apportée par chacun, rendement préférentiel, partage du surplus, honoraires d'acquisition et de gestion d'actifs. Il sort le TRI, le multiple et les distributions annuelles vus du partenaire. **La structure par défaut est à fournir par Éric.**
+**Partenaires passifs.** La structure varie d'un projet à l'autre (réponse d'Éric). Le moteur répartit donc les flux et le produit de sortie entre 2L et les partenaires passifs selon une structure entièrement ajustable : part de la mise de fonds apportée par chacun, rendement prioritaire, partage du surplus, honoraires d'acquisition et de gestion d'actifs. Trois modèles de départ, comparables côte à côte : partage simple au prorata de la mise de fonds; rendement prioritaire puis partage du surplus; rendement prioritaire avec honoraires à 2L. Les pourcentages des modèles sont des exemples à ajuster, pas des conditions de 2L. Le moteur sort le TRI, le multiple et les distributions annuelles vus du partenaire et vus de 2L.
 
 ### Le fichier de règles 2L
 
@@ -133,18 +135,19 @@ Une page HTML en un seul fichier, lisible hors ligne, imprimable en PDF, en fran
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │ 5430-5440 Beaubien Est, Montréal · 40 logements · 30 nov. 2026   │
-│ VERDICT : PASSER AU PRIX DEMANDÉ      Score 2L 41/100            │
-│ Prix demandé 10,5 M$   Prix maximum à offrir 8,9 M$ (limité par  │
-│ la valeur créée)       Montage recommandé : scénario B           │
+│ RECOMMANDATION : passer au prix demandé     Score 2L 41/100      │
+│ Prix demandé 10,5 M$ · devient intéressant autour de 8,9 M$      │
+│ Montage recommandé : scénario B                                  │
 ├──────────────────────────────────────────────────────────────────┤
 │ Pourquoi (3 à 5 phrases du directeur financier)                  │
-│ Risques principaux · Conditions à mettre dans l'offre            │
+│ Points d'attention par gravité · Conditions à mettre dans l'offre│
 ├──────────────────────────────────────────────────────────────────┤
 │ KPI : TGA acq. · prix/porte · MRB · RNE · RCD · mise de fonds ·  │
 │       argent qui reste · valeur créée · TRI · multiple           │
 ├──────────────────────────────────────────────────────────────────┤
 │ Curseurs : prix · TGA · capture % · délai · taux · scénario      │
 ├──────────────────────────────────────────────────────────────────┤
+│ Échelle de prix : rentabilité et risque à chaque palier          │
 │ Scénarios de financement comparés (tableau + graphique)          │
 │ Flux de trésorerie 10 ans (graphique + tableau annuel)           │
 │ Stress · Sensibilité prix × TGA · Revenus et écart au marché     │
@@ -158,8 +161,8 @@ Le commentaire écrit par Claude vaut pour le scénario de base. Dès qu'un curs
 
 Deux fichiers PowerPoint modifiables, générés à partir d'`analyse.json` (choix de Claude : PowerPoint plutôt que PDF, pour qu'Éric puisse retoucher avant d'envoyer).
 
-- **Associés** (interne) : tout le raisonnement, y compris le prix plafond, la stratégie de négociation, les scénarios écartés, le rendement consolidé du groupe.
-- **Partenaires passifs** (externe) : l'occasion, l'immeuble, le plan de repositionnement, le montage, les rendements vus du partenaire, les risques et les stress, la structure et les honoraires. Elle exclut par construction le prix plafond, la stratégie de négociation et le rendement consolidé interne. Elle porte une mention : projections, non une garantie de rendement. Toute sollicitation d'investisseurs relève du droit des valeurs mobilières; **le texte de cette présentation doit être validé par le conseiller juridique de 2L avant un premier envoi.**
+- **Associés** (interne) : tout le raisonnement, y compris l'échelle de prix, la stratégie de négociation et les scénarios écartés.
+- **Partenaires passifs** (externe) : l'occasion, l'immeuble, le plan de repositionnement, le montage, les rendements vus du partenaire, les risques et les stress, la structure et les honoraires. Elle exclut par construction l'échelle de prix, les repères de prix et la stratégie de négociation. Elle porte une mention : projections, non une garantie de rendement. Toute sollicitation d'investisseurs relève du droit des valeurs mobilières; **le texte de cette présentation doit être validé par le conseiller juridique de 2L avant un premier envoi.**
 
 Identité visuelle : 2L Capital, sobre. Logo et couleurs à fournir; à défaut, gabarit neutre.
 
@@ -207,12 +210,12 @@ Verdicts du score : 78 et plus « ACHAT FORT »; 64 « SOLIDE »; 50 « MARGINAL
 - Structure interne du moteur et format exact d'`analyse.json`.
 - Bibliothèque de graphiques ou SVG maison, tant que le rapport reste en un seul fichier hors ligne.
 - Technique de génération des fichiers PowerPoint.
-- Méthode de recherche du prix maximum (dichotomie ou autre).
+- Méthode de recherche du prix associé à chaque repère (dichotomie ou autre).
 - Emballage de la compétence pour Cowork.
 
-## Questions ouvertes pour Éric
+## Décisions d'Éric (30 novembre 2026)
 
-1. Tes critères minimaux pour déposer une offre (voir « Prix maximum à offrir »).
-2. Ta structure habituelle avec des partenaires passifs.
-3. L'emplacement des dossiers d'analyse (proposition : `Immeubles en prospection/Immeubles/`, synchronisé par OneDrive).
-4. Pour le rendement consolidé du groupe : la marge d'Industrie Construction sur les travaux et la part de 2L dans Progim et dans Industrie Construction (facultatif).
+1. Pas de seuils d'achat fixes : échelle de prix, repères indicatifs et points d'attention.
+2. Structure avec les partenaires passifs variable d'un projet à l'autre : structure ajustable.
+3. Dossiers d'analyse dans le site SharePoint « Immeubles en prospection », sous `Immeubles/`, un dossier par immeuble.
+4. Rendement consolidé du groupe désactivé pour l'instant.
