@@ -4,9 +4,18 @@ Date : 30 novembre 2026. Statut : en attente d'approbation. Réponses d'Éric au
 
 ## Intention
 
-Éric analyse des immeubles multilogements avant de déposer une offre d'achat. Il le fait aujourd'hui dans Claude Cowork avec des classeurs Excel (le « Cruncher 2L » de juillet 2026, puis les « Analyse complète v1 » à neuf onglets de septembre 2026). Les calculs sont bons, mais le reste est lourd : la saisie est longue, la mise en page se lit mal, les analyses sont dispersées, et rien ne sert directement à présenter le dossier à ses associés ou à des partenaires passifs.
+Éric analyse des immeubles multilogements avant de déposer une offre d'achat. Il le fait aujourd'hui dans Claude Cowork avec des classeurs Excel (le « Cruncher 2L » de juillet 2026, en versions Excel et HTML, puis les « Analyse complète v1 » à neuf onglets de septembre 2026). Les conventions du projet sont consignées dans `CONTEXTE_PROJET.md` (SharePoint, « Immeubles en prospection/Immeubles/Analyse Claude.IA »), qui reste la référence de méthode. Les calculs sont bons, mais le reste est lourd : la saisie est longue, la mise en page se lit mal, les analyses sont dispersées, et rien ne sert directement à présenter le dossier à ses associés ou à des partenaires passifs.
 
 L'outil doit se comporter comme un directeur financier interne : on lui remet les documents d'un immeuble et quelques paramètres, il rend une analyse qui mène à une décision (offrir ou non, à quel prix, avec quel montage), puis les présentations tirées de cette même analyse.
+
+## Place dans l'ensemble : un outil, trois volets
+
+Éric analyse trois types de dossiers (précision du 30 novembre 2026). Décision proposée par Claude : un seul outil avec un socle commun et des volets, plutôt que trois outils séparés.
+
+- **Socle commun** : règles 2L, moteur de financement (hypothèque, RCD, RPV, prime, refinancement), flux de trésorerie, partage avec les partenaires, rapport, présentations, dossier par analyse.
+- **Volet 1 — acquisition d'un immeuble existant.** Objet du présent document. Construit en premier.
+- **Volet 2 — développement et construction neuve de multilogement.** Fera l'objet de son propre document de conception après la livraison du volet 1. Il ajoutera le budget de projet, l'échéancier, le prêt de construction par déboursés, la période de location et le financement de sortie. Le socle doit donc rester indépendant du type de dossier : rien dans le moteur de financement ou de flux ne doit supposer un immeuble déjà loué.
+- **Volet 3 — transactions particulières** (rachat d'actions, rachat d'un associé). Rare : pas de module dédié. Claude les traite sur mesure en réutilisant le socle, avec une note de dossier.
 
 ## Buts
 
@@ -20,7 +29,8 @@ L'outil doit se comporter comme un directeur financier interne : on lui remet le
 ## Hors périmètre (version 1)
 
 - Le suivi d'un immeuble après l'achat (budget, réel contre prévu).
-- La construction neuve et les projets d'agrandissement.
+- La construction neuve et les projets d'agrandissement (volet 2, document distinct).
+- Les rachats d'actions et autres transactions particulières (volet 3, sur mesure).
 - L'impôt : tout est avant impôt, comme dans les classeurs actuels.
 - La recherche automatique de comparables de marché. Le loyer marchand et le TGA restent des intrants justifiés par l'analyste.
 - Un logiciel autonome utilisable sans Claude.
@@ -107,6 +117,8 @@ La méthode fusionne les deux générations de classeurs. Quand elles divergent,
 
 **Flux de trésorerie.** Le moteur calcule mois par mois sur 120 mois (capture graduelle des loyers, portage de la phase transitoire, indexation des revenus et des dépenses, amortissement réel, événements de refinancement) et présente les résultats par année. Le Cruncher approximait l'année 1 par une formule; le calcul mensuel la remplace.
 
+Leçon inscrite par Éric : la vitesse de capture dépend de la fenêtre d'échéance des baux et de l'ancienneté des locataires, pas du potentiel de loyer; elle ne se transfère pas d'un dossier à l'autre. Si les échéances ou l'ancienneté manquent, l'outil le signale comme donnée bloquante et Claude propose un scénario prudent (repère du dossier Grande-Allée : 65 % sur 36 mois) à côté du scénario visé.
+
 Déroulement de la capture (choix de Claude) : si les échéances de baux sont connues, chaque unité passe à son loyer cible à son échéance, dans la limite du taux de capture visé; sinon, la capture suit une rampe linéaire jusqu'à l'horizon de capture. Les frais de négociation sont décaissés au rythme de la capture. Après l'horizon, les revenus suivent l'indexation.
 
 **Équité et rendement.** Mise de fonds initiale, encaisse libérée au refinancement, argent qui reste dans le projet, équité, valeur créée (équité moins argent qui reste). Trois sources de rendement distinguées, réalisé contre non réalisé : flux encaissés, capital remboursé, appréciation. TRI, multiple sur l'équité et profit avant impôt à l'horizon de détention choisi, avec hypothèse de sortie (vente au TGA de référence moins frais de vente).
@@ -117,12 +129,13 @@ Déroulement de la capture (choix de Claude) : si les échéances de baux sont c
 
 - *Échelle de prix.* Pour une série de paliers de prix, du prix demandé jusqu'à environ 20 % en dessous (pas et étendue modifiables), le moteur recalcule le scénario de base et sort côte à côte la rentabilité (TRI, multiple, flux par porte, valeur créée) et le risque (RCD réel après refinancement, RCD au stress combiné, argent qui reste dans le projet, mise de fonds). Le prix visé par Éric, s'il existe, est un des paliers.
 - *Repères.* Quatre repères sont affichés comme points de comparaison, jamais comme règles bloquantes : valeur créée au refinancement ≥ 0; RCD réel après refinancement ≥ 1,00; TRI ≥ 15 % sur 5 ans; multiple ≥ 2,0× sur 5 ans. Ce sont des propositions de Claude, modifiables dans les règles et par dossier. Pour chaque repère, le moteur donne le prix le plus élevé qui le respecte.
+- *Prix cible par triangulation.* Méthode déjà utilisée par Éric (dossier Grande-Allée) : le rapport donne deux prix de référence, l'un par ancrage sur un TGA d'acquisition visé, l'autre par calcul à rebours à partir d'un TRI visé, puis une fourchette de contre-offre et un prix de retrait. Le TGA et le TRI visés sont des intrants du dossier.
 - *Points d'attention.* Liste des risques propres au dossier, classés par gravité, chacun avec ce qu'il faut vérifier ou négocier. Le moteur fournit les signaux chiffrés (portage négatif, contrainte RCD, dépendance à la capture, sensibilité au taux de renouvellement, règle des 24 mois, écart entre prix et évaluation municipale); Claude ajoute ceux qui viennent des documents (état de l'immeuble, baux, données manquantes).
 - *Décision d'en-tête.* Rédigée par Claude à partir de l'échelle de prix et des points d'attention : une recommandation en une ligne (offrir, à quel ordre de prix, sous quelles conditions, ou passer) suivie de ses raisons. Seul garde-fou ferme : si le RCD réel après refinancement du scénario de base est sous 1,00 au prix analysé, la recommandation ne peut pas être favorable à ce prix.
 - *Score 2L sur 100.* Les huit critères et leur pondération du Cruncher sont repris, avec un ajout : un garde-fou plafonne le verdict. Si le RCD réel après refinancement est sous 1,00, le verdict ne peut pas dépasser « MARGINAL », quel que soit le pointage. Le rapport affiche le pointage et la raison du plafonnement. Une valeur créée négative n'est pas bloquante : elle ressort comme point d'attention.
 - *Rendement consolidé du groupe.* Désactivé en version 1 à la demande d'Éric. Le format d'`analyse.json` réserve des champs facultatifs (taux d'honoraires, marge sur travaux, part de 2L dans chaque entité) pour l'activer plus tard sans refonte.
 
-**Partenaires passifs.** La structure varie d'un projet à l'autre (réponse d'Éric). Le moteur répartit donc les flux et le produit de sortie entre 2L et les partenaires passifs selon une structure entièrement ajustable : part de la mise de fonds apportée par chacun, rendement prioritaire, partage du surplus, honoraires d'acquisition et de gestion d'actifs. Trois modèles de départ, comparables côte à côte : partage simple au prorata de la mise de fonds; rendement prioritaire puis partage du surplus; rendement prioritaire avec honoraires à 2L. Les pourcentages des modèles sont des exemples à ajuster, pas des conditions de 2L. Le moteur sort le TRI, le multiple et les distributions annuelles vus du partenaire et vus de 2L.
+**Partenaires passifs.** La structure varie d'un projet à l'autre (réponse d'Éric). Le moteur répartit donc les flux et le produit de sortie entre 2L et les partenaires passifs selon une structure entièrement ajustable : part de la mise de fonds apportée par chacun, rendement prioritaire, partage du surplus, honoraires d'acquisition et de gestion d'actifs. Trois modèles de départ, comparables côte à côte. Le premier est la structure type déjà inscrite au fichier `CONTEXTE_PROJET.md` de juillet 2026 : partenaires passifs 80 % du capital, rendement prioritaire de 8 % simple, surplus partagé 70/30 (passifs/2L), encaisse libérée au refinancement versée d'abord en retour de capital aux passifs, portage de la phase transitoire assumé par 2L, réserve de liquidités constituée à la clôture. Les deux autres : partage simple au prorata de la mise de fonds; rendement prioritaire avec honoraires à 2L. Tous les pourcentages sont ajustables par projet. Le moteur sort le TRI, le multiple et les distributions annuelles vus du partenaire et vus de 2L.
 
 ### Le fichier de règles 2L
 
