@@ -209,3 +209,15 @@ def test_bon_d_achat_du_responsable_sans_heures_non_bloque():
     assert garde_fous_temps([], r, "hugo sanschagrin ") == []
     a, = garde_fous_temps([], r, "Karl Grenier")
     assert (a.code, a.bloquante) == ("sans_heures", True)
+
+
+def test_prix_de_revente_au_jugement_du_responsable_des_achats():
+    # Hugo, 30 nov. : sa marge sur un sous-traitant varie (appels d'offres, 5 à 15 %, notre taux horaire).
+    from regles import garde_fou_revente
+    r = dataclasses.replace(R, responsables_achats=["Hugo Sanschagrin"])
+    a, = garde_fou_revente("Hugo Sanschagrin", ["facture Vitres Pro 88"], r)
+    assert (a.code, a.bloquante) == ("prix_revente", False)
+    assert "Vitres Pro 88" in a.message and "15 %" in a.message and "jugement" in a.message
+    assert garde_fou_revente("Hugo Sanschagrin", [], r) == []          # aucune facture refacturée
+    assert garde_fou_revente("Karl Grenier", ["facture RONA 1"], r) == []   # bon d'un technicien
+    assert garde_fou_revente("", ["facture RONA 1"], r) == []

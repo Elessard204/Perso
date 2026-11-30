@@ -227,7 +227,7 @@ def test_bon_pas_encore_facture_montre_seulement_le_blocage(tmp_path):
     p = analyser(b, FauxClaude(PHOTO, PHOTO, TEXTE), tmp_path)
     assert "heures_non_facturees" in codes(p)
     bruit = {"rabais", "bon_a_perte", "bon_sans_revenu", "marge_faible", "excedent_sans_main_oeuvre",
-             "transport_manquant", "transport_long"}
+             "transport_manquant", "transport_long", "arrondi_court"}
     assert not bruit & set(codes(p)) and p.rabais == {}
 
 

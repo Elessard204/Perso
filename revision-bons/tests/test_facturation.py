@@ -67,6 +67,29 @@ def test_arrondi_par_ligne_sans_excedent():
     assert ligne(lignes, 501).quantite == 2.25 and "transport_long" not in codes(alertes)
 
 
+def test_petit_depassement_signale_a_hugo():
+    # Hugo, 30 nov. : de 1 à 4 min au-delà d'un quart d'heure, c'est à son jugement (budget du client, rendement).
+    from facturation import alerte_arrondi_court
+    l = Ligne(501, "Main d'oeuvre (Luc)", "", 0, 65)
+    a, = alerte_arrondi_court(l, 1 + 2 / 60, 1.25)
+    assert (a.code, a.bloquante, a.ligne_id) == ("arrondi_court", False, 501)
+    assert "2 min au-delà de 1 h, arrondi à 1,25 h" in a.message and "inscrire 1 h" in a.message
+    assert alerte_arrondi_court(l, 1 + 4 / 60, 1.25)                       # 4 min : signalé
+    assert alerte_arrondi_court(l, 1 + 10 / 60, 1.25) == []                # 10 min : arrondi normal
+    assert alerte_arrondi_court(l, 3 / 60, 0.25) == []                     # minimum de 0,25 h, pas un dépassement
+    assert "moins d'une minute" in alerte_arrondi_court(l, 1 + 0.2 / 60, 1.25)[0].message
+
+
+def test_petit_depassement_dans_l_ajustement():
+    b = bon()
+    b.entrees[0].minutes = 50                       # transport court
+    b.entrees[2].minutes = 43                       # 80 + 43 = 2 h 03, comme la ligne créée par « Facturer »
+    ligne(b.lignes, 501).quantite = 2.05
+    lignes, _, alertes = ajuster_heures_transport(b, R)
+    assert ligne(lignes, 501).quantite == 2.25
+    assert [a.ligne_id for a in alertes if a.code == "arrondi_court"] == [501]
+
+
 def test_ligne_deja_ronde_inchangee():
     b = bon()
     b.entrees[0].minutes = 50   # pas d'excédent de transport

@@ -710,8 +710,10 @@ class Application:
                     if m.group(2) == "quantite" and ligne.id is not None and nombre > 0 and ligne.id in p.lignes_retirees:
                         p.lignes_retirees = [i for i in p.lignes_retirees if i != ligne.id]   # Hugo la garde
                     if m.group(2) == "quantite" and ligne.id is not None:
-                        # Hugo a fixé lui-même la quantité : l'alerte sur l'excédent ajouté à cette ligne ne tient plus.
-                        p.alertes = [a for a in p.alertes if not (a.code == "transport_long" and a.ligne_id == ligne.id)]
+                        # Hugo a fixé lui-même la quantité : les alertes sur l'excédent ajouté et sur l'arrondi de
+                        # cette ligne ne tiennent plus.
+                        p.alertes = [a for a in p.alertes
+                                     if not (a.code in ("transport_long", "arrondi_court") and a.ligne_id == ligne.id)]
                 cle = str(ligne.id) if ligne.id is not None else ligne.external_id
                 p.origine[cle] = f"Modifié par {self.personne}"
                 raison = p.rabais.get("raison", "")

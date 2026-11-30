@@ -109,10 +109,14 @@ notes internes restent pour le bureau.
 - Bon d'un responsable des achats (liste dans Règles, ex. Hugo) sans heure inscrite : pas bloqué. Ce sont
   surtout des commandes de fournisseurs par les concierges, des achats des gestionnaires pour les immeubles, ou
   un sous-traitant externe à bon prix; dans ce dernier cas, Hugo inscrit lui-même le transport et le refacture
-  comme s'il avait fait le travail. La facture du fournisseur suit les règles du matériel acheté.
+  comme s'il avait fait le travail. L'outil propose la facture du fournisseur au coût + la majoration du
+  matériel, mais met le bon « à vérifier » (avis « prix de revente ») : la marge d'Hugo sur un sous-traitant
+  varie (appels d'offres et position du client; 5 à 15 % pour un client externe; un fournisseur moins cher que
+  nous peut être refacturé à notre taux horaire). Le prix de revente est à son jugement.
 - Arrondi au 0,25 h supérieur quand on dépasse de 1 à 4 minutes : Hugo en décide au cas par cas (rendement du
-  technicien par rapport au mandat, budget du client). L'outil arrondit toujours au quart supérieur; Hugo
-  ajuste la ligne à la main s'il ne veut pas aller chercher ces quelques dollars.
+  technicien par rapport au mandat, budget du client). L'outil arrondit toujours au quart supérieur et l'indique
+  par un avis « arrondi court » sur la ligne (ex. « 2 min au-delà de 1 h, arrondi à 1,25 h »); Hugo garde ou
+  inscrit la quantité à la main, et l'avis disparaît.
 
 ### Rentabilité
 L'outil estime la marge de chaque bon : revenu facturé contre le coût du temps des techniciens (taux de base
@@ -205,9 +209,12 @@ consigne aux techniciens qui éviterait des corrections (ex. poinçonner l'aide 
   articles; lignes du technicien à 0 $ remplacées par la facture; dates jour/mois inversées corrigées; alertes
   « facture incomplète », « sans numéro » et « dans le futur »; réponses « S/o », « Nou » comprises comme
   « pas d'achat »; fausses alertes retirées avant « Facturer » et pour les notes ou vidéos jointes.
-- Questions ouvertes (posées à Hugo le 17 novembre) : tolérance de quelques minutes avant d'arrondir au quart
-  d'heure suivant, ou règle stricte; mise à 0 $ automatique des bons de ménage Immoblox; transport sur les
-  interventions faites par Hugo lui-même.
+- 30 novembre 2026 : avis « arrondi court » (dépassement de 1 à 4 min) et « prix de revente » (factures sur
+  les bons du responsable des achats). Confirmés par Hugo : règle de Harry, forfait des bacs. Un bon peut
+  porter deux techniciens l'un après l'autre (réassignation, ex. AS003100) : l'outil compte par technicien et
+  par jour.
+- À venir : Hugo inscrira le coût horaire des employés dans Progression; l'outil le lit déjà et le considère
+  comme chargé (taux de base × 1,23).
 
 ## Qui contacter
 

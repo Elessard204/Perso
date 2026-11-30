@@ -40,6 +40,23 @@ def arrondir_quart(heures: float) -> float:
     return max(0.25, math.ceil(round(heures * 4, 6)) / 4)
 
 
+ARRONDI_COURT_MINUTES = 4   # au-delà d'un quart d'heure de si peu, Hugo décide selon le budget du client
+
+
+def alerte_arrondi_court(l, base: float, cible: float) -> list:
+    """Avis quand le 0,25 h supérieur vient d'un petit dépassement (ex. 1 h 02 -> 1,25 h) : Hugo garde ou réduit.
+    Le minimum de 0,25 h d'une ligne courte n'est pas un dépassement."""
+    plancher = math.floor(round(base * 4, 6)) / 4
+    minutes = (base - plancher) * 60
+    if plancher < 0.25 or minutes > ARRONDI_COURT_MINUTES + 1e-6 or cible <= plancher:
+        return []
+    duree = f"{round(minutes)} min" if minutes >= 0.5 else "moins d'une minute"
+    return [Alerte("arrondi_court",
+                   f"{l.libelle} : {duree} au-delà de {heures_fr(plancher)} h, arrondi à {heures_fr(cible)} h. "
+                   f"À ton jugement : garder {heures_fr(cible)} h ou inscrire {heures_fr(plancher)} h.",
+                   ligne_id=l.id)]
+
+
 def _activite(e) -> str:
     a = (e.activite or "").lower()
     if ACTIVITE_TRANSPORT in a:
@@ -191,12 +208,14 @@ def ajuster_heures_transport(bon: Bon, r: Regles) -> tuple[list[Ligne], dict[str
     for l in lignes:
         if classer(l) != "main_oeuvre" or l.id is None or l.id in ajustees:
             continue
-        cible = arrondir_quart(l.quantite + ajouts.get(l.id, 0))
+        base = l.quantite + ajouts.get(l.id, 0)
+        cible = arrondir_quart(base)
         if cible > l.quantite + 1e-9:
             raison = f"Arrondi au 0,25 h supérieur : {heures_fr(cible)} h"
             if ajouts.get(l.id):
                 raison += f" (dont {heures_fr(ajouts[l.id])} h d'excédent de transport)"
             origine[str(l.id)] = (origine[str(l.id)] + " · " if str(l.id) in origine else "") + raison
+            alertes += alerte_arrondi_court(l, base, cible)
             l.quantite = round(cible, 4)
 
     # Une journée de travail sans aucun transport facturé. Sur un bon dont des journées ont été fusionnées

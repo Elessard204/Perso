@@ -15,8 +15,8 @@ from progression import ErreurProgression
 from redaction import rediger
 from facturation import (ajuster_heures_transport, alertes_marge, bon_informatif, classer, estimer_marge,
                          evaluer_rabais)
-from regles import (Regles, corriger_date_facture, garde_fou_achat, garde_fous_facture, garde_fous_temps,
-                    ligne_materiel)
+from regles import (Regles, corriger_date_facture, garde_fou_achat, garde_fou_revente, garde_fous_facture,
+                    garde_fous_temps, ligne_materiel)
 
 
 def chemin_cache(cache: Path, bon: Bon, r: Regles, cfg: dict) -> Path:
@@ -33,7 +33,7 @@ def effacer_cache(cache: Path, bon_id: int) -> None:
 
 # Alertes qui découlent des lignes de temps : sans objet tant que « Facturer » n'a pas été cliqué.
 EN_ATTENTE_DE_FACTURER = {"rabais", "bon_a_perte", "bon_sans_revenu", "marge_faible", "excedent_sans_main_oeuvre",
-                          "transport_manquant", "transport_long"}
+                          "transport_manquant", "transport_long", "arrondi_court"}
 
 
 def _ligne_a_remplacer(l: Ligne) -> bool:
@@ -61,6 +61,7 @@ def analyser_bon(bon: Bon, progression, client, cfg: dict, r: Regles, journal, c
     vues: set[str] = set()
     analyses: list[AnalysePiece] = []
     photos: list[tuple[str, bytes]] = []
+    refacturees: list[str] = []
     for piece in bon.pieces:
         try:
             contenu = progression.telecharger_piece(piece.id)
@@ -97,7 +98,9 @@ def analyser_bon(bon: Bon, progression, client, cfg: dict, r: Regles, journal, c
             lignes.append(nouvelle)
             cle_origine = nouvelle.external_id
         origine[cle_origine] = f"Facture {nom}, coût avant taxes + {r.marge * 100:g} %".replace(".", ",")
+        refacturees.append(f"facture {nom}")
 
+    alertes += garde_fou_revente(bon.assigne, refacturees, r)
     retirees = [l.id for l in vides if _ligne_vide(l)]
     for i in retirees:
         origine[str(i)] = "Ligne « Matériel acheté » vide : retirée"

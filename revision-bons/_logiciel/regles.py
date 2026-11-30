@@ -231,11 +231,28 @@ def garde_fou_achat(achat: str, nb_factures: int, en_inventaire: bool = False) -
     return []
 
 
+def est_responsable_achats(assigne: str, r: Regles) -> bool:
+    """Bon assigné à un responsable des achats (Hugo) : commande de fournisseur, achat d'un gestionnaire ou
+    sous-traitant externe dont le transport est inscrit à la main."""
+    return bool(assigne.strip()) and \
+        assigne.strip().lower() in {n.strip().lower() for n in r.responsables_achats if n.strip()}
+
+
+def garde_fou_revente(assigne: str, factures: list[str], r: Regles) -> list[Alerte]:
+    """Sur un bon du responsable des achats, la marge sur un sous-traitant varie (appels d'offres, 5 à 15 %, taux
+    horaire de Progim) : l'outil propose la majoration du matériel, mais le prix de revente reste à son jugement."""
+    if not factures or not est_responsable_achats(assigne, r):
+        return []
+    pourcentage = f"{r.marge * 100:g}".replace(".", ",")
+    return [Alerte("prix_revente",
+                   f"Bon de {assigne.strip()} : {', '.join(factures)} refacturée(s) au coût + {pourcentage} % "
+                   "(majoration du matériel). Si c'est de la sous-traitance, prix de revente à ton jugement.")]
+
+
 def garde_fous_temps(entrees: list[EntreeTemps], r: Regles, assigne: str = "") -> list[Alerte]:
     if not entrees:
-        # Bon assigné à un responsable des achats (Hugo) : commande de fournisseur, achat d'un gestionnaire ou
-        # sous-traitant externe dont le transport est inscrit à la main. Aucune heure n'est attendue.
-        if assigne.strip().lower() in {n.strip().lower() for n in r.responsables_achats if n.strip()}:
+        # Responsable des achats : aucune heure n'est attendue.
+        if est_responsable_achats(assigne, r):
             return []
         return [Alerte("sans_heures", "Aucune heure inscrite sur ce bon.", bloquante=True)]
     par_jour: dict[tuple[str, date | None], float] = defaultdict(float)
