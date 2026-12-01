@@ -179,8 +179,10 @@ export function signaux({ sim, lignesStress, rev, prix, ecartRegle24, paliers, p
   // ---- Révision 2 ----
   if (paliers && paliers.some((p) => p.prix <= 0)) {
     ajouter('prix_residuel_negatif', 'critique',
-      'Les coûts de repositionnement et de travaux dépassent la valeur stabilisée : la règle des écarts ne dégage aucun prix.',
-      'Revoir les travaux, la cible de loyers ou le TGA de sortie; à ce stade, l’immeuble ne se justifie à aucun prix.');
+      paliers.every((p) => p.prix <= 0)
+        ? 'Les coûts de repositionnement et de travaux dépassent la valeur stabilisée : la règle des écarts ne dégage aucun prix.'
+        : 'Les coûts de repositionnement et de travaux absorbent presque toute la valeur stabilisée : au moins un des trois prix de la règle est nul.',
+      'Revoir les travaux, la cible de loyers ou le TGA de sortie; à ce stade, l’immeuble ne se justifie pas à vos conditions.');
   }
   if (sim.cloture.rcd !== null && sim.cloture.rcd < r.reperes.rcd_cloture_min) {
     ajouter('dette_cloture_tendue', 'eleve',
@@ -274,6 +276,12 @@ export function prixMaximum(bornes, respecte) {
   return { prix_max: ok, sans_limite: false };
 }
 
+// Aucun capital à risque : la dette couvre tout le coût (équité nulle ou négative), ou aucun flux n'est négatif.
+// Le rendement est alors sans borne; le lire comme « non atteint » fausserait la recherche du prix.
+export function sansCapital(c) {
+  return c.sim.equite.equite_totale <= 0 || (!c.rend.flux_equite_avec_sortie.some((x) => x < 0) && c.rend.flux_equite_avec_sortie.some((x) => x > 0));
+}
+
 // Repères indicatifs : pour chacun, le prix le plus élevé qui le respecte.
 export function reperes(a, r, calculerAuPrix, prixAnalyse, bornes) {
   const triVise = a.hypotheses.tri_vise ?? r.reperes.tri_min;
@@ -283,9 +291,9 @@ export function reperes(a, r, calculerAuPrix, prixAnalyse, bornes) {
     { code: 'rcd_refinancement', etiquette: 'RCD réel après refinancement', seuil: r.reperes.rcd_refinancement_min, unite: 'ratio',
       mesure: (c) => (c.sim.stabilise.sans_dette ? Infinity : c.sim.stabilise.rcd) },
     { code: 'tri', etiquette: `TRI sur ${a.hypotheses.horizon_detention_ans} ans`, seuil: triVise, unite: 'pourcent',
-      mesure: (c) => c.rend.tri },
+      mesure: (c) => (sansCapital(c) ? Infinity : c.rend.tri) },
     { code: 'multiple', etiquette: `Multiple sur l’équité sur ${a.hypotheses.horizon_detention_ans} ans`, seuil: r.reperes.multiple_min, unite: 'fois',
-      mesure: (c) => c.rend.multiple },
+      mesure: (c) => (sansCapital(c) ? Infinity : c.rend.multiple) },
   ];
   return defs.map((d) => {
     const respecte = (prix) => { const m = d.mesure(calculerAuPrix(prix)); return m !== null && m >= d.seuil; };

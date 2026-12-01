@@ -32,7 +32,9 @@ test('gré à gré : hausse, compensation de 24 mois et thermopompes sur tout le
   proche(plan.cout.total, 24 * 1_350 + 42_000);
   assert.deepEqual(plan.sorties, [{ mois: 0, montant: 42_000, nature: 'thermopompes' }]);
   proche(plan.cout.au_rythme, 24 * 1_350);
-  proche(plan.loyers_cible_annuel, rev.loyers_cible_annuel);
+  // Logements loués à mi-chemin du marché, logement vacant reloué au plein marché.
+  proche(plan.loyers_cible_annuel, (10_900 + 1_350 + 1_400) * 12);
+  assert.ok(plan.loyers_cible_annuel > rev.loyers_cible_annuel);
 });
 
 test('gré à gré : la hausse démarre à la clôture, sans attendre les échéances', () => {

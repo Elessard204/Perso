@@ -8,7 +8,7 @@ import { simulerScenario } from './scenario.mjs';
 import { rendement } from './rendement.mjs';
 import { stress, reserveStress } from './stress.mjs';
 import { contextePrix, paliersDePrix, prixDeLEchelle, sensibilitePrix, tableauCroise } from './prix.mjs';
-import { score, signaux, echellePrix, reperes } from './decision.mjs';
+import { score, signaux, echellePrix, reperes, sansCapital } from './decision.mjs';
 import { partagePourScenario } from './partenaires.mjs';
 
 // Tout ce qui dépend des hypothèses de l'analyse, mais pas du prix.
@@ -91,7 +91,7 @@ export function analyser(analyse, reglesDefaut) {
     return { ...p,
       financier: { mise_de_fonds: c.sim.equite.mise_de_fonds, equite_totale: c.sim.equite.equite_totale, argent_qui_reste: c.sim.equite.argent_qui_reste,
         rcd_reel: st.rcd, valeur_creee: c.sim.equite.valeur_creee, tri: c.rend.tri, multiple: c.rend.multiple, rcd_cloture: c.sim.cloture.rcd },
-      reperes_respectes: { rcd: st.sans_dette || st.rcd >= r.reperes.rcd_refinancement_min, tri: c.rend.tri !== null && c.rend.tri >= triVise } };
+      reperes_respectes: { rcd: st.sans_dette || st.rcd >= r.reperes.rcd_refinancement_min, tri: sansCapital(c) || (c.rend.tri !== null && c.rend.tri >= triVise) } };
   });
 
   const contexteAvec = (modifier) => { const b = copieProfonde(a); modifier(b); return monter(b, r).contexte; };
@@ -116,7 +116,8 @@ export function analyser(analyse, reglesDefaut) {
     immeuble: { nom: a.immeuble.nom ?? '', adresse: a.immeuble.adresse ?? '', municipalite: a.immeuble.municipalite ?? '', logements: a.unites.length,
       marche: a.immeuble.marche },
     hypotheses: { tga_evaluation: a.hypotheses.tga_evaluation, tga_sortie: a.hypotheses.tga_sortie, capture_ecart: rev.capture_ecart,
-      capture_cible: rev.capture_cible, horizon_capture_mois: a.hypotheses.horizon_capture_mois, horizon_detention_ans: a.hypotheses.horizon_detention_ans,
+      // Part du marché réellement visée par le plan (logements vacants, reprises et acceptation compris).
+      capture_cible: rev.loyers_potentiel_annuel > 0 ? plan.loyers_cible_annuel / rev.loyers_potentiel_annuel : 0, horizon_capture_mois: a.hypotheses.horizon_capture_mois, horizon_detention_ans: a.hypotheses.horizon_detention_ans,
       ecarts_pdb: a.hypotheses.ecarts_pdb },
     defauts: a.defauts,
     revenus: rev,

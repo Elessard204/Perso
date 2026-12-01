@@ -111,7 +111,9 @@ test('C : scénario sans refinancement', () => {
   assert.ok(C.stabilise.rcd > 0);
   assert.equal(C.cloture.prets[0].contrainte, 'RCD');
   proche(C.equite.argent_qui_reste, C.equite.equite_totale);
-  proche(C.equite.equite_au_refinancement, C.equite.valeur_au_refinancement - C.mensuel.solde_dette[12]);
+  // Sans refinancement, la situation stabilisée se lit à la fin de la capture (mois 18 ici).
+  assert.equal(C.stabilise.mois, 18);
+  proche(C.equite.equite_au_refinancement, C.equite.valeur_au_refinancement - C.mensuel.solde_dette[18]);
   assert.ok(C.mensuel.capital[0] > 0);
 });
 

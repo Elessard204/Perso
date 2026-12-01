@@ -122,20 +122,25 @@ test('tableau croisé : TGA de 3,50 % à 5,50 % par 0,25 %, RNN par niveau de lo
   const t = res.tableau_croise;
   assert.equal(t.tga.length, 9);
   proche(t.tga[0], 0.035); proche(t.tga[8], 0.055); proche(t.tga[1] - t.tga[0], 0.0025, 1e-12);
-  assert.deepEqual(t.colonnes.map((c) => c.capture_ecart), [0, 0.5, 0.75, 0.9, 1]);
+  // Cinq niveaux fixes, plus la cible du dossier (50 % de l'écart des logements loués et le logement vacant reloué au marché).
+  assert.deepEqual(t.colonnes.filter((c) => !c.cible).map((c) => c.capture_ecart), [0, 0.5, 0.75, 0.9, 1]);
+  assert.equal(t.colonnes.length, 6);
   assert.equal(t.colonnes[0].etiquette, 'En place');
   proche(t.colonnes[0].rnn, res.niveaux[0].rnn_valeur);
   proche(t.colonnes[0].pct_marche, res.revenus.pct_en_place);
-  proche(t.colonnes[4].pct_marche, 1);
-  assert.equal(t.colonnes.find((c) => c.cible).capture_ecart, 0.5);
+  proche(t.colonnes[5].pct_marche, 1);
+  proche(t.colonnes.find((c) => c.cible).pct_marche, res.hypotheses.capture_cible);
+  proche(t.colonnes.find((c) => c.cible).rnn, res.prix.rnn_stabilise);
   proche(t.valeurs[4][0], res.niveaux[0].rnn_valeur / 0.045);
-  proche(t.valeurs[4][4], t.colonnes[4].rnn / 0.045);
+  proche(t.valeurs[4][5], t.colonnes[5].rnn / 0.045);
   for (const ligne of t.prise_de_valeur) assert.equal(ligne[0], 0);
-  proche(t.prise_de_valeur[4][4], (t.colonnes[4].rnn - t.colonnes[0].rnn) / 0.045);
+  proche(t.prise_de_valeur[4][5], (t.colonnes[5].rnn - t.colonnes[0].rnn) / 0.045);
   assert.equal(t.indice_tga_retenu, 4);
   // Une cible hors grille ajoute sa colonne.
-  const c = analyser(avec((d) => { d.hypotheses.capture_ecart = 0.6; }), regles).tableau_croise;
-  assert.deepEqual(c.colonnes.map((x) => x.capture_ecart), [0, 0.5, 0.6, 0.75, 0.9, 1]);
+  // Sans logement vacant, une cible sur la grille ne crée pas de colonne de plus.
+  const c = analyser(avec((d) => { d.unites[11].loyer = 1_100; d.hypotheses.capture_ecart = 0.75; }), regles).tableau_croise;
+  assert.deepEqual(c.colonnes.map((x) => x.capture_ecart), [0, 0.5, 0.75, 0.9, 1]);
+  assert.equal(c.colonnes[2].cible, true);
 });
 
 test('test d’acceptation à 70 %, 85 % et 100 %', () => {

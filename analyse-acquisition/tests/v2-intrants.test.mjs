@@ -63,9 +63,10 @@ test('défauts par marché et par approche', () => {
   assert.equal(rb.repositionnement.compensation_mois, 36);
 });
 
-test('un TGA d’évaluation donné garde l’écart du marché pour la sortie', () => {
-  const { a } = preparer(avec((d) => { d.immeuble.marche = 'secondaire'; d.hypotheses.tga_evaluation = 0.05; }), regles);
-  assert.ok(Math.abs(a.hypotheses.tga_sortie - 0.055) < 1e-12);
+test('TGA de sortie par défaut : celui du marché, sans descendre sous le TGA d’évaluation', () => {
+  const sortie = (f) => preparer(avec(f), regles).a.hypotheses.tga_sortie;
+  assert.equal(sortie((d) => { d.immeuble.marche = 'secondaire'; d.hypotheses.tga_evaluation = 0.05; }), 0.0525);
+  assert.equal(sortie((d) => { d.immeuble.marche = 'secondaire'; d.hypotheses.tga_evaluation = 0.06; }), 0.06);
 });
 
 test('marché ou approche inconnus refusés', () => {

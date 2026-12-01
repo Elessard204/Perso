@@ -161,6 +161,11 @@ export function simulerScenario(scenario, prix, ctx) {
   let apportsApresCloture = 0;
   let pretFinal = null;
   let instantane12 = null;
+  // Sans refinancement, la situation « stabilisée » se lit après la fin de la capture et après le dernier
+  // renouvellement de taux connu dans l'horizon de détention, jamais avant le mois 12.
+  const horizonMoisDetention = Math.min(MOIS_TOTAL, a.hypotheses.horizon_detention_ans * 12);
+  const renouvellements = prets.filter((p) => p.termeMois > 0 && p.tauxRenouvellement !== null && p.termeMois < horizonMoisDetention).map((p) => p.termeMois + 1);
+  const moisInstantane = Math.min(horizonMoisDetention, Math.max(12, Math.round(a.hypotheses.horizon_capture_mois ?? 0), ...renouvellements));
 
   for (let m = 1; m <= MOIS_TOTAL; m++) {
     const annee = Math.floor((m - 1) / 12);
@@ -225,11 +230,11 @@ export function simulerScenario(scenario, prix, ctx) {
     M.flux_exploitation.push(fluxExploitation);
     M.flux_equite.push(fluxExploitation - sortiesCapital + encaisse);
     M.solde_dette.push(somme(prets.map((p) => p.solde)));
-    if (m === 12) {
+    if (m === moisInstantane) {
       const principal = prets.filter((p) => p.genre === 'pret' || p.genre === 'assume');
-      instantane12 = { rne: rne * 12, instantane: instantaneDuMois(), service: serviceAnnuelCourant(prets), solde: M.solde_dette[12],
+      instantane12 = { rne: rne * 12, instantane: instantaneDuMois(), service: serviceAnnuelCourant(prets), solde: M.solde_dette[m],
         brut: somme(principal.map((p) => p.brutOrigine)), taux: principal[0]?.taux ?? 0,
-        amortissementAns: principal[0] ? Math.round((principal[0].amortissementMois + (principal[0].amortissementMois > 0 ? 12 : 0)) / 12) : 0,
+        amortissementAns: principal[0] ? Math.round((principal[0].amortissementMois + (principal[0].amortissementMois > 0 ? m : 0)) / 12) : 0,
         serviceAutres: somme(prets.filter((p) => p.genre === 'balance_vente').map((p) => p.solde * p.taux)) };
     }
   }
@@ -252,7 +257,7 @@ export function simulerScenario(scenario, prix, ctx) {
 
   // ---- Équité et situation stabilisée ----------------------------------------
   const refi = refinancements[0] ?? null;
-  const finPortage = refi ? refi.mois : 12;
+  const finPortage = refi ? refi.mois : moisInstantane;
   const portage = somme(M.flux_exploitation.slice(0, finPortage).map((x) => Math.min(0, x)));
   const equiteTotale = miseDeFonds + apportsApresCloture;
   const encaisseLiberee = refi ? refi.encaisse_liberee : 0;
@@ -292,7 +297,7 @@ export function simulerScenario(scenario, prix, ctx) {
       depenses_fixes: (refi ?? instantane12).instantane.depenses_fixes, ratio_depenses: (refi ?? instantane12).instantane.ratio_depenses,
       sans_dette: serviceStab <= 0,
       contrainte: refi ? refi.capacite.contrainte : (pretsCloture[0]?.contrainte ?? 'RPV'),
-      mois: refi ? refi.mois : 12,
+      mois: refi ? refi.mois : moisInstantane,
     },
   };
 }

@@ -83,6 +83,7 @@ export function valider(a, r) {
   const rp = a.repositionnement ?? {};
   if (!nombre(rp.taux_acceptation) || rp.taux_acceptation < 0 || rp.taux_acceptation > 1) e.push('repositionnement.taux_acceptation doit être entre 0 et 1.');
   if (!nombre(rp.seuil_vise) || rp.seuil_vise <= 0) e.push('repositionnement.seuil_vise doit être supérieur à 0.');
+  if (rp.approche === 'gre_a_gre' && !['toutes', 'visees', 'aucune'].includes(rp.thermopompes)) e.push('repositionnement.thermopompes : attendu « toutes », « visees » ou « aucune ».');
   const bareme = a.immeuble?.bareme_mutation;
   if (!r.mutation?.[bareme]) e.push(`Barème de mutation inconnu « ${bareme} ».`);
   const scenarios = Array.isArray(a.scenarios) ? a.scenarios : [];
@@ -166,8 +167,8 @@ function completerDefauts(a, r) {
     const evaluationDonnee = !absent(h.tga_evaluation);
     if (!evaluationDonnee) { h.tga_evaluation = tga.evaluation; defauts.push('TGA d’évaluation'); }
     if (absent(h.tga_sortie)) {
-      // On garde l'écart du marché entre l'évaluation et la sortie.
-      h.tga_sortie = evaluationDonnee && nombre(h.tga_evaluation) ? h.tga_evaluation + (tga.sortie - tga.evaluation) : tga.sortie;
+      // TGA de sortie du marché, sans jamais descendre sous le TGA d'évaluation du dossier.
+      h.tga_sortie = nombre(h.tga_evaluation) ? Math.max(h.tga_evaluation, tga.sortie) : tga.sortie;
       defauts.push('TGA de sortie');
     }
   }

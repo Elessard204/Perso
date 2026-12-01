@@ -27,11 +27,25 @@ export function migrer(v1) {
   if (a.hypotheses.tga_sortie === undefined && tga !== undefined) a.hypotheses.tga_sortie = tga !== null && typeof tga === 'object' ? tga.valeur : tga;
   delete a.hypotheses.tga_vise;
   // La version 1 ne connaissait que les rachats de bail : 36 mois de hausse, blocage jusqu'à l'échéance.
-  a.repositionnement = { approche: 'rachat_bail', taux_acceptation: 1, ...(a.repositionnement ?? {}) };
+  a.repositionnement = { approche: 'rachat_bail', taux_acceptation: 1, vacants_au_marche: false, ...(a.repositionnement ?? {}) };
+  // Clés de règles renommées entre les deux versions : on les traduit pour ne perdre aucune surcharge du dossier.
+  const anciennes = a.regles ?? {};
+  const brut = (x) => (x !== null && typeof x === 'object' && 'valeur' in x ? x.valeur : x);
+  const traduites = { projection: {} };
+  if (anciennes.projection?.indexation_revenus !== undefined) traduites.projection.indexation_loyers = brut(anciennes.projection.indexation_revenus);
+  if (anciennes.projection?.inflation_depenses !== undefined) {
+    traduites.projection.inflation_depenses_reelles = brut(anciennes.projection.inflation_depenses);
+    traduites.projection.indexation_baremes = brut(anciennes.projection.inflation_depenses);
+  }
+  if (anciennes.projet?.facteur_negociation_mois !== undefined && a.repositionnement.compensation_mois === undefined) {
+    a.repositionnement.compensation_mois = brut(anciennes.projet.facteur_negociation_mois);
+  }
+  if (anciennes.projection) { delete anciennes.projection.indexation_revenus; delete anciennes.projection.inflation_depenses; }
+  if (anciennes.projet) delete anciennes.projet.facteur_negociation_mois;
   // Règles de la version 1, que le dossier peut encore surcharger.
   const epingle = { financement: { programmes: PROGRAMMES_V1 },
     projection: { indexation_loyers: 0.03, inflation_depenses_reelles: 0.03, indexation_baremes: 0.03 } };
-  a.regles = fusion(epingle, a.regles ?? {});
+  a.regles = fusion(fusion(epingle, traduites), anciennes);
   a.demarrage = a.demarrage ?? { defauts_utilises: [], note: 'Dossier migré de la version 1 : règles d’origine épinglées.' };
   return a;
 }

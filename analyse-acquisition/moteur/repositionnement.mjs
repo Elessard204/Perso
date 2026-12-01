@@ -17,7 +17,8 @@ export function planRepositionnement(rev, a, r) {
     // Hausse négociée avec le locataire en place : la part acceptée de la hausse visée.
     unites.forEach((u, i) => {
       const visee = rev.unites[i].cible;
-      u.cible = u.vacante ? visee : u.loyer + (visee - u.loyer) * acceptation;
+      // Un logement vacant se reloue au marché; `vacants_au_marche: false` garde le comportement de la version 1.
+      u.cible = u.vacante ? (rp.vacants_au_marche === false ? visee : u.marche) : u.loyer + (visee - u.loyer) * acceptation;
     });
   } else if (approche === 'reprise_renovation') {
     // Les logements visés les moins chers sont repris et reloués au marché; les autres ne bougent pas.

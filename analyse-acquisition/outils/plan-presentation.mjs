@@ -14,6 +14,9 @@ const RISQUES_EXTERNES = {
   taux_renouvellement_sous_1: 'Une hausse de taux au renouvellement du prêt réduirait les flux et pourrait exiger une réserve.',
   portage_negatif: 'Les flux sont négatifs pendant la période de transition, avant le refinancement.',
   valeur_creee_negative: 'Au refinancement, la valeur projetée de l’immeuble est inférieure au coût total du projet.',
+  acceptation_incertaine: 'Le plan repose sur des ententes avec les locataires en place; tous peuvent ne pas accepter, ce qui réduirait les revenus visés.',
+  dette_cloture_tendue: 'À la clôture, les revenus en place couvrent mal le service de la dette totale, jusqu’à la mise à niveau des loyers.',
+  refinancement_avant_capture: 'Le refinancement est prévu avant que les loyers visés soient tous atteints.',
   regle_24_mois: 'L’assureur hypothécaire peut retenir le coût d’acquisition plutôt que la valeur de l’immeuble si le refinancement survient moins de 24 mois après l’achat.',
   anciennete_manquante: 'L’ancienneté de certains locataires reste à confirmer; certains locataires de longue date bénéficient de protections particulières.',
 };
@@ -28,7 +31,8 @@ const diapo = (titre, blocs) => ({ titre, blocs: blocs.filter(Boolean) });
 
 function parTypologie(res) {
   const types = new Map();
-  for (const u of res.revenus.unites) {
+  // Loyers cibles du plan de repositionnement : ce sont ceux que le moteur modélise.
+  for (const u of res.repositionnement.unites) {
     const t = types.get(u.type) ?? { n: 0, louees: 0, loyers: 0, marche: u.marche, cible: 0 };
     t.n += 1; t.cible += u.cible; t.marche = Math.max(t.marche, 0);
     if (!u.vacante) { t.louees += 1; t.loyers += u.loyer; }
@@ -167,7 +171,7 @@ function planPartenaires(analyse, res) {
   ]));
   const occasion = c.occasion_partenaires?.length ? c.occasion_partenaires : [
     `Immeuble de ${res.immeuble.logements} logements dont les loyers en place représentent ${pourcent(rev.pct_en_place, 0)} du loyer de marché.`,
-    `Plan : porter les loyers à ${pourcent(val(analyse.hypotheses.capture_cible), 0)} du marché, puis refinancer à long terme.`,
+    `Plan : porter les loyers à ${pourcent(res.hypotheses.capture_cible, 0)} du marché, puis refinancer à long terme.`,
     `Rendement projeté pour le partenaire : ${pourcent(part.passifs.tri, 1)} par an sur ${h} ans, avant impôt.`,
   ];
   d.push(diapo('L’occasion', [puces(occasion.slice(0, 4)),
@@ -176,7 +180,7 @@ function planPartenaires(analyse, res) {
     kpi([['Prix par porte', argent(res.indicateurs.prix_par_porte)], ['RNE en place', argent(res.niveaux[0].rne)], ['RNE visé', argent(base.stabilise.rne)]])]));
   const travaux = (analyse.acquisition.travaux ?? []).map((t) => `${t.nom} : ${argent(val(t.montant))}`);
   d.push(diapo('Plan de repositionnement', [
-    kpi([['Loyers en place', argent(rev.loyers_en_place_annuel)], ['Loyers visés', argent(rev.loyers_cible_annuel)], ['Horizon', `${val(analyse.hypotheses.horizon_capture_mois)} mois`], ['Hausse du RNE', pourcent(res.niveaux[0].rne > 0 ? base.stabilise.rne / res.niveaux[0].rne - 1 : null, 0)]]),
+    kpi([['Loyers en place', argent(rev.loyers_en_place_annuel)], ['Loyers visés', argent(res.repositionnement.loyers_cible_annuel)], ['Horizon', `${res.hypotheses.horizon_capture_mois} mois`], ['Hausse du RNE', pourcent(res.niveaux[0].rne > 0 ? base.stabilise.rne / res.niveaux[0].rne - 1 : null, 0)]]),
     tableau(['Typologie', 'Unités', 'Loyer moyen en place', 'Loyer visé moyen'], parTypologie(res).map((t) => [t.type, String(t.n), argent(t.moyen), argent(t.cible)])),
     travaux.length ? puces(travaux) : null,
   ]));
