@@ -11,7 +11,7 @@ const proche = (x, y, tol = 1e-6) => assert.ok(Math.abs(x - y) < tol, `${x} ≠ 
 const avecPrix = (prix) => { const d = copie(demo); d.acquisition.prix_vise = prix; return analyser(d, regles); };
 
 test('structure des résultats', () => {
-  assert.equal(res.version, 1);
+  assert.equal(res.version, 2);
   assert.equal(res.prix_analyse, 2_100_000);
   assert.equal(res.scenarios.length, 3);
   assert.equal(res.id_scenario_base, 'A');
@@ -79,27 +79,6 @@ test('sans garde-fou : pas de plafonnement', () => {
   assert.equal(res.garde_fou.favorable_interdit, base.stabilise.rcd < 1);
 });
 
-test('échelle de prix : neuf paliers plus le prix visé, du plus élevé au plus bas', () => {
-  const e = res.echelle_prix;
-  assert.equal(e.length, 10);
-  assert.equal(e[0].prix, 2_300_000);
-  proche(e.at(-1).prix, 2_300_000 * 0.8, 1);
-  assert.equal(e.filter((p) => p.est_prix_vise).length, 1);
-  assert.equal(e.find((p) => p.est_prix_vise).prix, 2_100_000);
-  for (let k = 1; k < e.length; k++) assert.ok(e[k].prix < e[k - 1].prix);
-  assert.ok(e.at(-1).valeur_creee > e[0].valeur_creee);
-  assert.ok(e.at(-1).mise_de_fonds < e[0].mise_de_fonds);
-  proche(e[0].pct_du_demande, 1, 1e-12);
-});
-
-test('échelle de prix : la ligne du prix visé reprend les chiffres du scénario de base', () => {
-  const l = res.echelle_prix.find((p) => p.est_prix_vise);
-  proche(l.valeur_creee, base.equite.valeur_creee, 1e-6);
-  proche(l.argent_qui_reste, base.equite.argent_qui_reste, 1e-6);
-  proche(l.rcd_refinancement, base.stabilise.rcd, 1e-12);
-  assert.equal(l.tri, base.rendement.tri);
-});
-
 test('repères : quatre repères, le prix maximum respecte le seuil', () => {
   assert.deepEqual(res.reperes.map((x) => x.code), ['valeur_creee', 'rcd_refinancement', 'tri', 'multiple']);
   const vc = res.reperes[0];
@@ -133,7 +112,6 @@ test('signaux de la démo', () => {
 test('données facultatives absentes : le moteur calcule quand même', () => {
   const nu = analyser(sans(demo, ['immeuble.evaluation_municipale', 'acquisition.prix_vise', 'hypotheses.tga_vise',
     'hypotheses.tri_vise', 'partenaires', 'commentaire', 'donnees_manquantes', 'regles', 'revenus_accessoires']), regles);
-  assert.equal(nu.prix_cible, null);
   assert.ok(nu.signaux.some((x) => x.code === 'evaluation_manquante'));
   assert.equal(nu.scenarios[0].partenaires, null);
   assert.ok(toutFini(nu));

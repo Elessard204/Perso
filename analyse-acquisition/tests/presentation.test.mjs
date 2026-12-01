@@ -31,20 +31,22 @@ test('version associés : tout le raisonnement interne', () => {
   assert.ok(pa.some((d) => /prix/i.test(d.titre)));
   for (const m of ['MARQUEUR_RAISON', 'MARQUEUR_CONDITION', 'MARQUEUR_NEGOCIATION', 'MARQUEUR_POINT_INTERNE']) assert.ok(t.includes(m), m);
   assert.ok(t.includes(argent(demo.acquisition.prix_demande)));
-  assert.ok(t.includes(argent(res.prix_cible.retrait)));
+  for (const x of res.prix.paliers) assert.ok(t.includes(argent(x.prix)), x.code);
+  assert.ok(pa.some((d) => d.titre === 'Prix proposé') && pa.some((d) => /TGA et le niveau des loyers/.test(d.titre)));
   assert.ok(/score/i.test(t));
 });
 
 test('version partenaires : aucune fuite de l’interne', () => {
   const t = texteDe(pp);
   for (const m of ['MARQUEUR_RAISON', 'MARQUEUR_CONDITION', 'MARQUEUR_NEGOCIATION', 'MARQUEUR_POINT_INTERNE']) assert.ok(!t.includes(m), m);
-  assert.ok(!t.includes(argent(res.prix_cible.retrait)));
-  assert.ok(!t.includes(argent(res.prix_cible.fourchette[0])));
+  for (const x of res.prix.paliers) assert.ok(!t.includes(argent(x.prix)), `palier ${x.code}`);
+  if (res.prix.prix_controle_tri !== null) assert.ok(!t.includes(argent(res.prix.prix_controle_tri)), 'prix de contrôle');
+  assert.ok(!/ouverture|plafond|prix cible|prix de contrôle|\bpdb\b/i.test(t));
   assert.ok(!t.includes(argent(demo.acquisition.prix_demande)));
   assert.ok(!/score/i.test(t));
   assert.ok(!/demandé/i.test(t));
   assert.ok(!/retrait|contre-offre|négociation|rep[èe]re/i.test(t));
-  for (const p of res.echelle_prix.filter((l) => !l.est_prix_vise)) assert.ok(!t.includes(argent(p.prix)), 'palier de prix');
+  for (const p of res.echelle_prix.filter((l) => l.etiquette !== 'visé')) assert.ok(!t.includes(argent(p.prix)), 'palier de prix');
 });
 
 test('version partenaires : contenu attendu', () => {

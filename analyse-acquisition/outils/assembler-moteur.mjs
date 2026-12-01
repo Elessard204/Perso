@@ -5,7 +5,7 @@ import { RACINE_COMPETENCE } from './dossier.mjs';
 
 // Ordre des dépendances.
 const MODULES = ['hypotheque', 'mutation', 'intrants', 'revenus', 'exploitation', 'repositionnement', 'projet', 'financement', 'scenario',
-  'rendement', 'stress', 'partenaires', 'decision', 'analyser'];
+  'rendement', 'stress', 'partenaires', 'prix', 'decision', 'analyser'];
 
 // Retire les imports et le mot-clé export d'un module, et vérifie l'absence de noms en double.
 export function assemblerFichiers(chemins, nomsVus = new Map()) {

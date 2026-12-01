@@ -1,6 +1,8 @@
 // Aide à la décision : score 2L, signaux, échelle de prix, repères et prix cible.
 import { moisDeCapture } from './revenus.mjs';
 import { reglesPerimees } from './intrants.mjs';
+import { rendementSurCout, ecartPdb, verdictPrix } from './prix.mjs';
+import { capaciteEmprunt } from './financement.mjs';
 
 function entre(x, min, max) {
   return Math.max(min, Math.min(max, x));
@@ -73,9 +75,21 @@ export function score(sim, rend, lignesStress, rev, ind, prix, ctx) {
 const RANG_GRAVITE = { critique: 0, eleve: 1, moyen: 2, info: 3 };
 
 // Signaux chiffrés tirés des résultats du scénario de base.
-export function signaux({ sim, lignesStress, rev, prix, ecartRegle24 }, a, r, reglesDefaut) {
+const QUI_TRANCHE = {
+  rcd_refinancement_sous_1: 'Courtier hypothécaire', refinancement_deficitaire: 'Courtier hypothécaire',
+  echeances_manquantes: 'Vendeur ou courtier immobilier', capture_echouee_sous_1: 'Progim', taux_renouvellement_sous_1: 'Courtier hypothécaire',
+  portage_negatif: '2L Capital', valeur_creee_negative: '2L Capital', regle_24_mois: 'Courtier hypothécaire et SCHL',
+  anciennete_manquante: 'Vendeur, puis avocat en droit du logement', evaluation_manquante: 'Vendeur', prix_au_dessus_evaluation: 'Municipalité',
+  depense_manquante: 'Vendeur', contrainte_rcd: '2L Capital', unites_vacantes: 'Progim', regles_perimees: 'Courtier hypothécaire',
+  prix_residuel_negatif: '2L Capital', dette_cloture_tendue: 'Courtier hypothécaire', remboursement_anticipe: 'Prêteur en place',
+  manque_a_financer: '2L Capital', prix_controle_plus_bas: '2L Capital', ratio_depenses_sous_plancher: 'Souscripteur SCHL, par le courtier',
+  entente_a_valider: 'Avocat en droit du logement', acceptation_incertaine: 'Progim',
+};
+
+export function signaux({ sim, lignesStress, rev, prix, ecartRegle24, paliers, prixControle }, a, r, reglesDefaut) {
   const s = [];
-  const ajouter = (code, gravite, message, action, valeur = null, unite = null) => s.push({ code, gravite, message, action, valeur, unite });
+  const ajouter = (code, gravite, message, action, valeur = null, unite = null) => s.push({ code, gravite, message, action, valeur, unite, qui_tranche: QUI_TRANCHE[code] ?? '2L Capital' });
+  const approche = a.repositionnement.approche;
   const ligne = (code) => lignesStress.find((l) => l.code === code);
   const louees = rev.unites.filter((u) => !u.vacante);
 
@@ -92,7 +106,8 @@ export function signaux({ sim, lignesStress, rev, prix, ecartRegle24 }, a, r, re
   }
   const sansEcheance = louees.filter((u) => !u.echeance).length;
   if (sansEcheance > 0) {
-    ajouter('echeances_manquantes', 'critique',
+    // Critique quand le calendrier dépend des échéances (rachats de bail, reprise); moyen en gré à gré.
+    ajouter('echeances_manquantes', approche === 'rachat_bail' || approche === 'reprise_renovation' ? 'critique' : 'moyen',
       'Des baux n’ont pas de date d’échéance au dossier : le calendrier de capture des loyers n’est pas défendable.',
       'Exiger du courtier l’échéance de chaque bail; d’ici là, retenir un scénario de capture prudent.', sansEcheance, 'unites');
   }
@@ -159,41 +174,82 @@ export function signaux({ sim, lignesStress, rev, prix, ecartRegle24 }, a, r, re
     ajouter('regles_perimees', 'info', 'Certaines règles par défaut datent de plus de six mois.',
       'Confirmer les taux et les barèmes du jour avec le courtier.', perimees.length, 'nombre');
   }
+  // ---- Révision 2 ----
+  if (paliers && paliers.some((p) => p.prix <= 0)) {
+    ajouter('prix_residuel_negatif', 'critique',
+      'Les coûts de repositionnement et de travaux dépassent la valeur stabilisée : la règle des écarts ne dégage aucun prix.',
+      'Revoir les travaux, la cible de loyers ou le TGA de sortie; à ce stade, l’immeuble ne se justifie à aucun prix.');
+  }
+  if (sim.cloture.rcd !== null && sim.cloture.rcd < r.reperes.rcd_cloture_min) {
+    ajouter('dette_cloture_tendue', 'eleve',
+      'À la clôture, toutes dettes comprises, les revenus en place couvrent mal le service de la dette : zone critique jusqu’au repositionnement.',
+      'Réduire la dette de clôture ou constituer une réserve; faire valider par le courtier.', sim.cloture.rcd, 'ratio');
+  }
+  if (sim.refinancements.some((x) => x.avant_echeance_assume)) {
+    ajouter('remboursement_anticipe', 'eleve',
+      'Le refinancement survient avant l’échéance du prêt assumé : une pénalité de remboursement anticipé est à prévoir.',
+      'Faire chiffrer la pénalité par le prêteur en place, ou placer le refinancement à l’échéance.');
+  }
+  const disponible = a.acquisition.equite_disponible ?? null;
+  const besoin = sim.equite.equite_totale + Math.max(0, sim.equite.reserve_suggeree);
+  if (disponible !== null && besoin > disponible) {
+    ajouter('manque_a_financer', 'eleve',
+      'L’équité requise, réserve comprise, dépasse l’équité disponible : il reste un montant à financer.',
+      'Arrêter la source du complément (partenaires, balance de vente, prix) avant tout engagement ferme.', besoin - disponible, 'argent');
+  }
+  const cible = paliers ? paliers.find((p) => p.code === 'cible') : null;
+  if (cible && cible.prix > 0 && prixControle && !prixControle.sans_limite && (prixControle.prix_max === null || prixControle.prix_max < cible.prix)) {
+    ajouter('prix_controle_plus_bas', 'eleve',
+      'Aux taux du jour, le prix qui donne le TRI visé est plus bas que le prix cible de la règle des écarts.',
+      'Retenir le plus bas des deux prix, ou revoir le montage de financement.', prixControle.prix_max, 'argent');
+  }
+  const plancher = r.reperes.ratio_depenses_min;
+  if (plancher && sim.stabilise.ratio_depenses < plancher) {
+    const refi = sim.refinancement;
+    const codeProgramme = refi ? refi.programme : (sim.cloture.prets.find((p) => p.programme) ?? {}).programme;
+    let ecartPret = null;
+    if (codeProgramme && r.financement.programmes[codeProgramme]) {
+      const rbe = sim.stabilise.rbp * (1 - r.depenses.vacance);
+      const auPlancher = capaciteEmprunt({ rne: rbe * (1 - plancher), valeur: 1e15, programme: r.financement.programmes[codeProgramme] });
+      ecartPret = Math.min(auPlancher.plafond_rcd, sim.stabilise.pret_brut) - sim.stabilise.pret_brut;
+    }
+    ajouter('ratio_depenses_sous_plancher', 'moyen',
+      `Le ratio de dépenses stabilisé est sous ${Math.round(plancher * 100)} % : un souscripteur peut imposer ce plancher et réduire le prêt.`,
+      'Demander au courtier quel plancher de dépenses le souscripteur applique et à quel taux il indexe les barèmes.', ecartPret, ecartPret === null ? null : 'argent');
+  }
+  if (approche === 'gre_a_gre') {
+    ajouter('entente_a_valider', 'moyen',
+      'Les ententes de gré à gré modifient des baux en cours : le gabarit d’entente doit résister à une contestation devant le TAL.',
+      'Faire valider le gabarit par un avocat en droit du logement avant la première approche.');
+    ajouter('acceptation_incertaine', 'moyen',
+      'Le plan suppose un taux d’acceptation des locataires; rien ne le garantit.',
+      'Voir le test à 70 %, 85 % et 100 % d’acceptation et prévoir le scénario prudent.', a.repositionnement.taux_acceptation, 'pourcent');
+  }
   return s.sort((x, y) => RANG_GRAVITE[x.gravite] - RANG_GRAVITE[y.gravite]);
 }
 
-function ligneEchelle(prix, calcul, a) {
-  const { sim, rend, lignesStress, ind } = calcul;
-  return {
-    prix, pct_du_demande: prix / a.acquisition.prix_demande, est_prix_vise: false,
-    tri: rend.tri, multiple: rend.multiple, flux_par_porte_mois: sim.stabilise.flux_par_porte_mois,
-    valeur_creee: sim.equite.valeur_creee, rcd_refinancement: sim.stabilise.rcd,
-    rcd_stress_combine: lignesStress.find((l) => l.code === 'combine').rcd,
-    argent_qui_reste: sim.equite.argent_qui_reste, mise_de_fonds: sim.equite.mise_de_fonds,
-    equite_totale: sim.equite.equite_totale, tga_acquisition: ind.tga_acquisition,
-  };
-}
-
-// Rentabilité et risque du scénario de base à chaque palier de prix.
-export function echellePrix(a, r, calculerAuPrix) {
-  const demande = a.acquisition.prix_demande;
-  const pas = r.decision.echelle_prix_pas;
-  const paliers = [];
-  for (let k = 0; k * pas <= r.decision.echelle_prix_etendue + 1e-9; k++) paliers.push(Math.round(demande * (1 - k * pas)));
-  const vise = a.acquisition.prix_vise ?? null;
-  if (vise !== null && !paliers.some((p) => Math.abs(p - vise) < 1)) paliers.push(vise);
-  paliers.sort((x, y) => y - x);
-  return paliers.map((prix) => {
-    const l = ligneEchelle(prix, calculerAuPrix(prix), a);
-    l.est_prix_vise = vise !== null && Math.abs(prix - vise) < 1;
-    return l;
+// Rentabilité et risque du scénario de base à chaque prix de l'échelle.
+export function echellePrix(prixEchelle, contexte, calculerAuPrix) {
+  return prixEchelle.map(({ prix, etiquette, etiquette_secondaire }) => {
+    const { sim, rend, lignesStress, ind } = calculerAuPrix(prix);
+    const ecart = ecartPdb(prix, contexte);
+    return {
+      prix, etiquette, etiquette_secondaire: etiquette_secondaire ?? null,
+      rendement_sur_cout: rendementSurCout(prix, contexte), ecart_pdb: ecart, verdict: verdictPrix(ecart, contexte.ecarts),
+      tri: rend.tri, multiple: rend.multiple, flux_par_porte_mois: sim.stabilise.flux_par_porte_mois,
+      valeur_creee: sim.equite.valeur_creee, rcd_refinancement: sim.stabilise.rcd,
+      rcd_stress_combine: lignesStress.find((l) => l.code === 'combine').rcd,
+      argent_qui_reste: sim.equite.argent_qui_reste, mise_de_fonds: sim.equite.mise_de_fonds,
+      equite_totale: sim.equite.equite_totale, tga_acquisition: ind.tga_acquisition,
+    };
   });
 }
 
-// Prix le plus élevé (à 1 000 $ près) pour lequel `respecte(prix)` est vrai, cherché entre 0,5× et 1,2× le prix demandé.
-function prixMaximum(a, respecte) {
-  const bas = Math.round(a.acquisition.prix_demande * 0.5);
-  const haut = Math.round(a.acquisition.prix_demande * 1.2);
+// Prix le plus élevé (à 1 000 $ près) pour lequel `respecte(prix)` est vrai, cherché entre les bornes données.
+export function prixMaximum(bornes, respecte) {
+  const bas = Math.round(bornes.bas);
+  const haut = Math.round(bornes.haut);
+  if (!(haut > bas) || !(bas > 0)) return { prix_max: null, sans_limite: false };
   if (respecte(haut)) return { prix_max: haut, sans_limite: true };
   if (!respecte(bas)) return { prix_max: null, sans_limite: false };
   let ok = bas;
@@ -206,40 +262,23 @@ function prixMaximum(a, respecte) {
 }
 
 // Repères indicatifs : pour chacun, le prix le plus élevé qui le respecte.
-export function reperes(a, r, calculerAuPrix, prixAnalyse) {
+export function reperes(a, r, calculerAuPrix, prixAnalyse, bornes) {
+  const triVise = a.hypotheses.tri_vise ?? r.reperes.tri_min;
   const defs = [
     { code: 'valeur_creee', etiquette: 'Valeur créée au refinancement', seuil: r.reperes.valeur_creee_min, unite: 'argent',
       mesure: (c) => c.sim.equite.valeur_creee },
     { code: 'rcd_refinancement', etiquette: 'RCD réel après refinancement', seuil: r.reperes.rcd_refinancement_min, unite: 'ratio',
-      mesure: (c) => c.sim.stabilise.rcd },
-    { code: 'tri', etiquette: `TRI sur ${a.hypotheses.horizon_detention_ans} ans`, seuil: r.reperes.tri_min, unite: 'pourcent',
+      mesure: (c) => (c.sim.stabilise.sans_dette ? Infinity : c.sim.stabilise.rcd) },
+    { code: 'tri', etiquette: `TRI sur ${a.hypotheses.horizon_detention_ans} ans`, seuil: triVise, unite: 'pourcent',
       mesure: (c) => c.rend.tri },
     { code: 'multiple', etiquette: `Multiple sur l’équité sur ${a.hypotheses.horizon_detention_ans} ans`, seuil: r.reperes.multiple_min, unite: 'fois',
       mesure: (c) => c.rend.multiple },
   ];
   return defs.map((d) => {
     const respecte = (prix) => { const m = d.mesure(calculerAuPrix(prix)); return m !== null && m >= d.seuil; };
-    const { prix_max, sans_limite } = prixMaximum(a, respecte);
+    const { prix_max, sans_limite } = prixMaximum(bornes, respecte);
+    const auPrix = d.mesure(calculerAuPrix(prixAnalyse));
     return { code: d.code, etiquette: d.etiquette, seuil: d.seuil, unite: d.unite, prix_max, sans_limite,
-      valeur_au_prix_analyse: d.mesure(calculerAuPrix(prixAnalyse)), respecte_au_prix_analyse: respecte(prixAnalyse) };
+      valeur_au_prix_analyse: Number.isFinite(auPrix) ? auPrix : null, respecte_au_prix_analyse: respecte(prixAnalyse) };
   });
-}
-
-// Prix cible par triangulation : ancrage sur un TGA d'acquisition visé et calcul à rebours d'un TRI visé.
-export function prixCible(a, r, niveaux, calculerAuPrix) {
-  const tgaVise = a.hypotheses.tga_vise ?? null;
-  const triVise = a.hypotheses.tri_vise ?? null;
-  const par_tga = tgaVise !== null && tgaVise > 0 ? niveaux[0].rne / tgaVise : null;
-  let par_tri = null;
-  if (triVise !== null) {
-    const x = prixMaximum(a, (prix) => { const t = calculerAuPrix(prix).rend.tri; return t !== null && t >= triVise; });
-    par_tri = x.prix_max;
-  }
-  const valeurs = [par_tga, par_tri].filter((x) => x !== null && x > 0);
-  if (valeurs.length === 0) return null;
-  const min = Math.min(...valeurs);
-  const max = Math.max(...valeurs);
-  return { tga_vise: tgaVise, tri_vise: triVise, par_tga, par_tri,
-    fourchette: [Math.floor(min / 10000) * 10000, Math.ceil(max / 10000) * 10000],
-    retrait: max * (1 + r.decision.marge_retrait) };
 }

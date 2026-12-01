@@ -79,7 +79,7 @@ function planAssocies(analyse, res) {
   ]));
   d.push(diapo('Recommandation', [
     texte(c.recommandation || 'Recommandation à rédiger.'),
-    kpi([['Prix demandé', argent(val(analyse.acquisition.prix_demande))], ['Prix analysé', argent(res.prix_analyse)],
+    kpi([['Prix demandé', val(analyse.acquisition.prix_demande) ? argent(val(analyse.acquisition.prix_demande)) : 'Non fourni'], ['Prix analysé', argent(res.prix_analyse)],
       [`Score 2L (sur ${base.score.max_total})`, `${nombre(base.score.total, 1)} · ${base.score.verdict}`], [`TRI ${h} ans`, pourcent(base.rendement.tri, 1)]]),
     c.raisons?.length ? puces(c.raisons) : null,
     res.garde_fou.favorable_interdit ? texte(res.garde_fou.raison) : null,
@@ -90,19 +90,38 @@ function planAssocies(analyse, res) {
     kpi([['Loyers en place', argent(res.revenus.loyers_en_place_annuel)], ['Potentiel plein marché', argent(res.revenus.loyers_potentiel_annuel)], ['En place ÷ potentiel', pourcent(res.revenus.pct_en_place, 1)], ['RNE stabilisé', argent(base.stabilise.rne)]]),
     tableau(['Typologie', 'Unités', 'Loyer moyen en place', 'Loyer cible moyen'], parTypologie(res).map((t) => [t.type, String(t.n), argent(t.moyen), argent(t.cible)])),
   ]));
-  d.push(diapo('Échelle de prix : rentabilité et risque', [
-    tableau(['Prix', 'Mise de fonds', 'Argent qui reste', 'Valeur créée', 'RCD stabilisé', `TRI ${h} ans`, 'Multiple'],
-      res.echelle_prix.map((l) => [argent(l.prix) + (l.est_prix_vise ? ' (visé)' : ''), argent(l.mise_de_fonds), argent(l.argent_qui_reste), argent(l.valeur_creee), ratio(l.rcd_refinancement), pourcent(l.tri, 1), fois(l.multiple)])),
+  // Prix proposé : les trois paliers de la règle des écarts, qualifiés aux taux du jour.
+  const px = res.prix;
+  const oui = (b) => (b ? 'Oui' : 'Non');
+  d.push(diapo('Prix proposé', [
+    tableau(['Palier', 'Écart exigé', 'Prix', 'Par porte', 'Mise de fonds', 'RCD réel', `TRI ${h} ans`, 'RCD et TRI tenus'],
+      px.paliers.map((x) => [x.etiquette, `${x.ecart_pdb} pdb`, argent(x.prix), argent(x.par_porte), argent(x.financier?.mise_de_fonds ?? null),
+        ratio(x.financier?.rcd_reel ?? null), pourcent(x.financier?.tri ?? null, 1), `${oui(x.reperes_respectes.rcd)} / ${oui(x.reperes_respectes.tri)}`])),
+    kpi([['RNN stabilisé', argent(px.rnn_stabilise)], ['TGA de sortie', pourcent(px.tga_sortie)],
+      ['Repositionnement et travaux', argent(px.cout_repositionnement + px.travaux)],
+      [`Prix de contrôle (TRI de ${pourcent(px.tri_vise, 0)})`, px.prix_controle_sans_limite ? 'Au-delà du plafond' : argent(px.prix_controle_tri)]]),
+    texte('La règle des écarts ne contient aucun taux d’intérêt : les taux qualifient les trois prix sans les déplacer. Retenir le plus bas du prix cible et du prix de contrôle.'),
   ]));
-  const pc = res.prix_cible;
-  d.push(diapo('Repères de prix et prix cible', [
+  const marque = (l) => (l.etiquette ? ` (${[l.etiquette, l.etiquette_secondaire].filter(Boolean).join(', ')})` : '');
+  d.push(diapo('Échelle de prix : rentabilité et risque', [
+    tableau(['Prix', 'Écart', 'Verdict', 'Mise de fonds', 'Valeur créée', 'RCD stabilisé', `TRI ${h} ans`, 'Multiple'],
+      res.echelle_prix.map((l) => [argent(l.prix) + marque(l), `${nombre(l.ecart_pdb)} pdb`, l.verdict, argent(l.mise_de_fonds), argent(l.valeur_creee), ratio(l.rcd_refinancement), pourcent(l.tri, 1), fois(l.multiple)])),
+  ]));
+  const tc = res.tableau_croise;
+  d.push(diapo('Valeur selon le TGA et le niveau des loyers', [
+    tableau(['TGA'].concat(tc.colonnes.map((c) => `${c.etiquette}${c.cible ? ' (cible)' : ''}`)),
+      tc.tga.map((t, i) => [pourcent(t) + (i === tc.indice_tga_retenu ? ' (retenu)' : '')].concat(tc.valeurs[i].map((v) => argent(v))))),
+    texte(`RNN par colonne : ${tc.colonnes.map((c) => `${c.etiquette} ${argent(c.rnn)}`).join(' · ')}.`),
+  ]));
+  d.push(diapo('Repères aux taux du jour', [
     tableau(['Repère', 'Prix maximum', 'Au prix analysé'], res.reperes.map((x) => [x.etiquette,
       x.prix_max === null ? 'Aucun dans l’intervalle' : x.sans_limite ? 'Respecté partout' : argent(x.prix_max), x.respecte_au_prix_analyse ? 'Respecté' : 'Non respecté'])),
-    pc ? kpi([['Par le TGA visé', argent(pc.par_tga)], ['Par le TRI visé', argent(pc.par_tri)], ['Fourchette de contre-offre', `${argentCourt(pc.fourchette[0])} à ${argentCourt(pc.fourchette[1])}`], ['Prix de retrait', argent(pc.retrait)]]) : null,
+    res.test_acceptation ? tableau(['Acceptation des locataires', 'RNN stabilisé', 'Prix cible', 'RCD réel', `TRI ${h} ans`],
+      res.test_acceptation.map((x) => [pourcent(x.taux, 0), argent(x.rnn_stabilise), argent(x.prix_cible), ratio(x.rcd_reel), pourcent(x.tri, 1)])) : null,
   ]));
   const p = res.projet;
   d.push(diapo('Compte de projet', [tableau(['Poste', 'Montant'], [['Prix d’achat', argent(p.prix)], ['Frais de transaction', argent(p.frais_transaction)], ['Droits de mutation', argent(p.mutation.droits)],
-    ['Courtage', argent(p.courtage)], ['Travaux', argent(p.travaux)], ['Frais de négociation', argent(p.frais_negociation)], ['Coût total du projet', argent(p.cout_total)]])]));
+    ['Courtage', argent(p.courtage)], ['Travaux majeurs', argent(p.travaux)], ['Programme de repositionnement', argent(p.repositionnement)], ['Coût total du projet', argent(p.cout_total)]])]));
   const sc = res.scenarios.slice(0, 4);
   d.push(diapo('Scénarios de financement comparés', [tableau([''].concat(sc.map((x) => `${x.id} — ${x.nom}`)), [
     ['Mise de fonds'].concat(sc.map((x) => argent(x.equite.mise_de_fonds))),
@@ -171,7 +190,7 @@ function planPartenaires(analyse, res) {
     tableau(['Emplois', 'Montant'], [['Prix d’acquisition', argent(p.prix)], ['Frais de transaction et droits de mutation', argent(p.frais_transaction + p.mutation.droits + p.courtage)],
       ['Frais de financement', argent(base.cloture.frais_preteurs)]]
       .concat(primeCloture > 0 ? [['Prime d’assurance prêt, incluse au prêt', argent(primeCloture)]] : [])
-      .concat([['Travaux', argent(p.travaux)], ['Indemnités et rachats de bail', argent(p.frais_negociation)]])),
+      .concat([['Travaux', argent(p.travaux)], ['Programme d’amélioration des loyers', argent(p.repositionnement)]])),
     tableau(['Sources', 'Montant'], base.cloture.prets.map((x) => [x.nom, argent(x.pret_brut)])
       .concat(base.cloture.balance_vente > 0 ? [['Balance de vente', argent(base.cloture.balance_vente)]] : [])
       .concat([['Capital des partenaires et de 2L', argent(totalEmplois - dette)]])),

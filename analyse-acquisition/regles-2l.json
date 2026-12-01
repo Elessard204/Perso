@@ -43,11 +43,6 @@
       "source": "Classeurs de septembre 2026",
       "date": "2026-09-14"
     },
-    "facteur_negociation_mois": {
-      "valeur": 36,
-      "source": "Classeurs de septembre 2026 : rachats de bail et indemnités",
-      "date": "2026-09-14"
-    },
     "delai_location_mois": {
       "valeur": 2,
       "source": "Hypothèse Claude, à confirmer",
@@ -55,16 +50,6 @@
     }
   },
   "projection": {
-    "indexation_revenus": {
-      "valeur": 0.03,
-      "source": "Classeurs de septembre 2026",
-      "date": "2026-09-14"
-    },
-    "inflation_depenses": {
-      "valeur": 0.03,
-      "source": "Convention du projet (CONTEXTE_PROJET.md, juillet 2026)",
-      "date": "2026-09-14"
-    },
     "frais_vente": {
       "valeur": 0.03,
       "source": "Cruncher 2L, juillet 2026",
@@ -445,35 +430,6 @@
       "valeur": 1.1,
       "source": "Plan de match Granby et Candiac, 10 septembre 2026",
       "date": "2026-09-10"
-    }
-  },
-  "decision": {
-    "echelle_prix_etendue": {
-      "valeur": 0.2,
-      "source": "Temporaire, retiré à la tâche 4",
-      "date": "2026-11-30"
-    },
-    "echelle_prix_pas": {
-      "valeur": 0.025,
-      "source": "Temporaire, retiré à la tâche 4",
-      "date": "2026-11-30"
-    },
-    "marge_retrait": {
-      "valeur": 0.07,
-      "source": "Temporaire, retiré à la tâche 4",
-      "date": "2026-11-30"
-    },
-    "tga_sensibilite": {
-      "valeur": [
-        0.0375,
-        0.04,
-        0.0425,
-        0.045,
-        0.0475,
-        0.05
-      ],
-      "source": "Temporaire, retiré à la tâche 4",
-      "date": "2026-11-30"
     }
   },
   "score": {
