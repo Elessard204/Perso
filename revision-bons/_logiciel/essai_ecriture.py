@@ -3,7 +3,7 @@
 Usage : python essai_ecriture.py --bon <id> --client-test "<nom exact du client fictif>"
 Écrit sur le bon de test exactement comme l'outil le fera : +1 sur la quantité de la première ligne
 et une ligne « Essai révision ». Relit le bon et vérifie que rien d'autre n'a changé (aucune ligne
-perdue, doublée ou altérée, externalId conservé, properties intactes).
+perdue, doublée ou altérée, externalId conservé, properties intactes, heures toujours liées à leur ligne).
 Refuse tout bon dont le client n'est pas le client de test.
 """
 
@@ -32,6 +32,12 @@ def _items(tache: dict) -> list[dict]:
     return (tache.get("itemList") or {}).get("items") or []
 
 
+def _heures_liees(tache: dict, entrees: list[dict]) -> int:
+    """Entrées de temps liées à une ligne qui existe encore sur le bon."""
+    ids = {i.get("id") for i in _items(tache)}
+    return sum(1 for e in entrees if (e.get("item") or {}).get("id") in ids)
+
+
 def essai_ecriture(prog, bon_id: int, client_test: str | None, cfg: dict, sandbox: bool = False) -> dict:
     """Écrit sur le bon de test exactement comme l'outil le fera, puis vérifie tout ce qui a changé.
 
@@ -39,7 +45,7 @@ def essai_ecriture(prog, bon_id: int, client_test: str | None, cfg: dict, sandbo
     du client fictif."""
     if sandbox and "sandbox" not in (urllib.parse.urlparse(str(cfg.get("base") or "")).hostname or ""):
         raise ValueError("Essai sandbox refusé : l'adresse configurée n'est pas celle de la sandbox.")
-    avant = prog.tache_brute(bon_id)
+    avant, entrees_avant = prog.lire_tache(bon_id)
     client = ((avant.get("client") or {}).get("label") or "").strip()
     if not sandbox and client != (client_test or "").strip():
         raise ValueError(f"Le bon {bon_id} appartient à « {client} », pas au client de test : essai refusé.")
@@ -51,7 +57,7 @@ def essai_ecriture(prog, bon_id: int, client_test: str | None, cfg: dict, sandbo
                   f"essai-revision|{datetime.now():%Y%m%d%H%M%S}")
     p = Proposition(bon_id, bon.maj, bon.description, bon.description, lignes + [essai])
     prog.mettre_a_jour(bon_id, corps_mise_a_jour(p, cfg, avant))
-    apres = prog.tache_brute(bon_id)
+    apres, entrees_apres = prog.lire_tache(bon_id)
 
     # Progression recrée toutes les lignes (nouveaux ids) : on compare le contenu, pas les ids.
     items_avant, items_apres = _items(avant), _items(apres)
@@ -75,6 +81,12 @@ def essai_ecriture(prog, bon_id: int, client_test: str | None, cfg: dict, sandbo
             problemes.append(f"la ligne « {original.get('label')} » a été modifié au-delà de la demande "
                              f"({', '.join(differents)})")
             restants.remove(proche)
+    # Les heures facturées (« Facturer ») pointent vers leur ligne. Essai sandbox du 1er décembre 2026 : la
+    # réécriture des lignes défait ces liens, et l'API refuse de les refaire (TimeEntry.item).
+    liees_avant, liees_apres = _heures_liees(avant, entrees_avant), _heures_liees(apres, entrees_apres)
+    if liees_apres < liees_avant:
+        problemes.append(f"{liees_avant - liees_apres} heure(s) sur {liees_avant} ne sont plus liées à leur ligne "
+                         "(« Facturer » les verrait comme non facturées)")
     if not any(i.get("externalId") == essai.external_id for i in items_apres):
         problemes.append("l'externalId de la nouvelle ligne n'a pas été conservé")
     champ = cfg.get("champ_description") or "description"
@@ -89,7 +101,8 @@ def essai_ecriture(prog, bon_id: int, client_test: str | None, cfg: dict, sandbo
     message = ("Essai réussi : lignes d'origine intactes, quantité modifiée, une seule ligne ajoutée avec son "
                "externalId. On peut passer ecriture_validee = true."
                if valide else "Échec : " + "; ".join(problemes) + ". Ne pas déverrouiller l'écriture.")
-    return {"valide": valide, "lignes_avant": len(items_avant), "lignes_apres": len(items_apres), "message": message}
+    return {"valide": valide, "lignes_avant": len(items_avant), "lignes_apres": len(items_apres),
+            "heures_liees_avant": liees_avant, "heures_liees_apres": liees_apres, "message": message}
 
 
 def main() -> int:
@@ -115,6 +128,7 @@ def main() -> int:
         print(e)
         return 1
     print(f"Lignes avant : {resultat['lignes_avant']}, après : {resultat['lignes_apres']}")
+    print(f"Heures liées à une ligne avant : {resultat['heures_liees_avant']}, après : {resultat['heures_liees_apres']}")
     print(resultat["message"])
     return 0 if resultat["valide"] else 1
 

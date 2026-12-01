@@ -3,18 +3,20 @@ import copy
 import pytest
 
 from essai_ecriture import essai_ecriture
-from test_progression import TACHE
+from test_progression import ENTREES, TACHE
 
 CLIENT_TEST = "Client TEST Progim"
 CFG = {"champ_description": "description"}
 
 
 class FausseProgression:
-    """Simule POST /task/{id}/update. « remplace » est le comportement confirmé par Progression :
-    toutes les lignes sont supprimées puis recréées (nouveaux ids) à partir de la liste reçue."""
+    """Simule POST /task/{id}/update. « remplace » est le comportement constaté dans la sandbox (1er déc. 2026) :
+    toutes les lignes sont supprimées puis recréées (nouveaux ids), et les heures perdent leur lien vers leur
+    ligne. « garde_liens » simule un Progression qui conserverait ces liens."""
 
-    def __init__(self, client=CLIENT_TEST, comportement="remplace"):
+    def __init__(self, client=CLIENT_TEST, comportement="garde_liens"):
         self.tache = copy.deepcopy(TACHE)
+        self.entrees = copy.deepcopy(ENTREES)
         self.tache["client"] = {"label": client}
         self.tache["properties"] = {"notesTech": "vieux", "autre": "à garder"}
         self.tache["itemList"]["items"][1].update({"taxable": False, "rebate": 5})
@@ -24,6 +26,9 @@ class FausseProgression:
 
     def tache_brute(self, identifiant):
         return copy.deepcopy(self.tache)
+
+    def lire_tache(self, identifiant):
+        return copy.deepcopy(self.tache), copy.deepcopy(self.entrees)
 
     def _recreer(self, item):
         self.prochain_id += 1
@@ -36,11 +41,16 @@ class FausseProgression:
 
     def mettre_a_jour(self, identifiant, corps):
         self.ecrits.append(copy.deepcopy(corps))
+        anciens = [i["id"] for i in self.tache["itemList"]["items"]]
         recrees = [self._recreer(i) for i in corps["itemList"]["items"]]
         if self.comportement == "ajoute":
             self.tache["itemList"]["items"] += recrees
         else:
             self.tache["itemList"]["items"] = recrees
+        nouveaux = dict(zip(anciens, (i["id"] for i in recrees)))   # même ordre que la liste envoyée
+        for e in self.entrees:
+            if e.get("item"):
+                e["item"] = {"id": nouveaux[e["item"]["id"]]} if self.comportement == "garde_liens" else None
         if "properties" in corps:
             if self.comportement == "ecrase_properties":
                 self.tache["properties"] = {k: v for k, v in corps["properties"].items() if k == "notesTech"}
@@ -58,10 +68,18 @@ def test_refuse_un_vrai_client():
     assert prog.ecrits == []
 
 
-def test_comportement_reel_de_progression_valide():
+def test_ecriture_qui_garde_les_liens_valide():
     r = essai_ecriture(FausseProgression(), 1001, CLIENT_TEST, CFG)
     assert r["valide"] is True, r["message"]
     assert r["lignes_avant"] == 2 and r["lignes_apres"] == 3
+    assert r["heures_liees_avant"] == r["heures_liees_apres"] > 0
+
+
+def test_heures_deliees_detectees():
+    # Essai sandbox du 1er décembre 2026 sur AS003195 : 22 heures liées avant l'écriture, 0 après.
+    r = essai_ecriture(FausseProgression(comportement="remplace"), 1001, CLIENT_TEST, CFG)
+    assert r["valide"] is False and r["heures_liees_apres"] == 0
+    assert "ne sont plus liées à leur ligne" in r["message"] and "Ne pas déverrouiller" in r["message"]
 
 
 def test_champ_perdu_a_la_recreation_detecte():
