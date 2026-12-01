@@ -9,6 +9,9 @@ export const lireJson = (chemin) => JSON.parse(readFileSync(chemin, 'utf8'));
 export const chargerRegles = () => lireJson(join(RACINE, 'regles-2l.json'));
 export const chargerDemo = () => lireJson(join(DOSSIER_DEMO, 'analyse.json'));
 export const copie = (x) => JSON.parse(JSON.stringify(x));
+// Démo de la version 1 migrée : conventions d'origine (rachats de bail, capture de 90 % du marché en 18 mois, règles épinglées).
+import { migrer } from '../outils/migrer.mjs';
+export const chargerDemoRachat = () => migrer(lireJson(join(RACINE, 'tests', 'fixtures', 'demo-v1.json')));
 
 // Vrai si tous les nombres de l'objet sont finis (null accepté).
 export function toutFini(obj, chemin = '') {

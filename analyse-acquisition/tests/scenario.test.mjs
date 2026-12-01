@@ -4,7 +4,7 @@ import { preparer } from '../moteur/intrants.mjs';
 import { analyserRevenus, calendrierLoyers } from '../moteur/revenus.mjs';
 import { compteProjet } from '../moteur/projet.mjs';
 import { simulerScenario } from '../moteur/scenario.mjs';
-import { chargerRegles, chargerDemo, copie, toutFini } from './aide.mjs';
+import { chargerRegles, chargerDemoRachat as chargerDemo, copie, toutFini } from './aide.mjs';
 
 const PRIX = 2_300_000;
 const { a, r } = preparer(chargerDemo(), chargerRegles());

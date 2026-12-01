@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MODELES_PARTENAIRES, partager, fluxAnnuelsPourPartage, comparerModeles } from '../moteur/partenaires.mjs';
 import { analyser } from '../moteur/analyser.mjs';
-import { chargerRegles, chargerDemo, copie, toutFini, sans } from './aide.mjs';
+import { chargerRegles, chargerDemoRachat as chargerDemo, copie, toutFini, sans } from './aide.mjs';
 
 const proche = (x, y, tol = 1e-6) => assert.ok(Math.abs(x - y) < tol, `${x} ≠ ${y}`);
 const somme = (t) => t.reduce((s, x) => s + x, 0);

@@ -5,7 +5,7 @@ import { analyserRevenus } from '../moteur/revenus.mjs';
 import { compteProjet } from '../moteur/projet.mjs';
 import { capaciteEmprunt } from '../moteur/financement.mjs';
 import { droitsMutation } from '../moteur/mutation.mjs';
-import { chargerRegles, chargerDemo, toutFini } from './aide.mjs';
+import { chargerRegles, chargerDemoRachat as chargerDemo, toutFini } from './aide.mjs';
 
 const { a, r } = preparer(chargerDemo(), chargerRegles());
 const rev = analyserRevenus(a, r);

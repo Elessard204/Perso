@@ -16,9 +16,11 @@ export function analyserRevenus(a, r) {
   const enPlaceMensuel = brut.reduce((s, u) => s + u.loyer, 0);
   const potentielMensuel = brut.reduce((s, u) => s + u.marche, 0);
   const ecartTotal = potentielMensuel - enPlaceMensuel;
-  const k = ecartTotal > 0
-    ? borner((a.hypotheses.capture_cible * potentielMensuel - enPlaceMensuel) / ecartTotal, 0, 1)
-    : 0;
+  // La cible s'exprime en part du marché (capture_cible) ou en part de l'écart (capture_ecart).
+  const parEcart = a.hypotheses.capture_ecart !== null && a.hypotheses.capture_ecart !== undefined;
+  const k = ecartTotal <= 0 ? 0
+    : parEcart ? borner(a.hypotheses.capture_ecart, 0, 1)
+      : borner((a.hypotheses.capture_cible * potentielMensuel - enPlaceMensuel) / ecartTotal, 0, 1);
   const unites = brut.map((u) => ({ ...u, ecart: u.marche - u.loyer, cible: u.loyer + (u.marche - u.loyer) * k }));
   const accessoiresMensuel = a.revenus_accessoires.reduce((s, x) => s + (x.mensuel ?? 0), 0);
   return {
@@ -29,6 +31,8 @@ export function analyserRevenus(a, r) {
     accessoires_annuel: accessoiresMensuel * 12,
     pct_en_place: potentielMensuel > 0 ? enPlaceMensuel / potentielMensuel : 0,
     facteur_capture: k,
+    capture_ecart: k,
+    capture_cible: potentielMensuel > 0 ? (enPlaceMensuel + k * ecartTotal) / potentielMensuel : 0,
   };
 }
 

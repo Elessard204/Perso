@@ -62,15 +62,27 @@ export function valider(a, r) {
       e.push(`Typologie « ${u.type} » sans loyer marchand.`);
     }
   }
-  if (!nombre(a.acquisition?.prix_demande) || a.acquisition.prix_demande <= 0) e.push('Prix demandé manquant.');
-  if (a.acquisition?.prix_vise !== null && a.acquisition?.prix_vise !== undefined
-      && (!nombre(a.acquisition.prix_vise) || a.acquisition.prix_vise <= 0)) {
-    e.push('Prix visé invalide.');
+  // Le prix est facultatif : sans prix visé ni demandé, l'outil propose le sien.
+  for (const [cle, nom] of [['prix_demande', 'Prix demandé'], ['prix_vise', 'Prix visé'], ['equite_disponible', 'Équité disponible']]) {
+    const x = a.acquisition?.[cle];
+    if (x !== null && x !== undefined && (!nombre(x) || x <= 0)) e.push(`${nom} invalide.`);
   }
   const h = a.hypotheses ?? {};
   if (!nombre(h.tga_evaluation) || h.tga_evaluation <= 0) e.push('tga_evaluation doit être supérieur à 0.');
-  if (!nombre(h.capture_cible) || h.capture_cible < 0 || h.capture_cible > 1.5) e.push('capture_cible doit être entre 0 et 1,5.');
+  if (!nombre(h.tga_sortie) || h.tga_sortie <= 0) e.push('tga_sortie doit être supérieur à 0.');
+  const aCible = h.capture_cible !== null && h.capture_cible !== undefined;
+  const aEcart = h.capture_ecart !== null && h.capture_ecart !== undefined;
+  if (aCible && aEcart) e.push('Donner capture_cible ou capture_ecart, pas les deux.');
+  if (aCible && (!nombre(h.capture_cible) || h.capture_cible < 0 || h.capture_cible > 1.5)) e.push('capture_cible doit être entre 0 et 1,5.');
+  if (aEcart && (!nombre(h.capture_ecart) || h.capture_ecart < 0 || h.capture_ecart > 1)) e.push('capture_ecart doit être entre 0 et 1.');
   if (!nombre(h.horizon_capture_mois) || h.horizon_capture_mois < 0) e.push('horizon_capture_mois doit être un nombre de mois positif ou nul.');
+  const ec = h.ecarts_pdb ?? {};
+  if (![ec.ouverture, ec.cible, ec.plafond].every(nombre) || !(ec.ouverture >= ec.cible && ec.cible >= ec.plafond && ec.plafond >= 0)) {
+    e.push('ecarts_pdb : attendu ouverture ≥ cible ≥ plafond ≥ 0, en points de base.');
+  }
+  const rp = a.repositionnement ?? {};
+  if (!nombre(rp.taux_acceptation) || rp.taux_acceptation < 0 || rp.taux_acceptation > 1) e.push('repositionnement.taux_acceptation doit être entre 0 et 1.');
+  if (!nombre(rp.seuil_vise) || rp.seuil_vise <= 0) e.push('repositionnement.seuil_vise doit être supérieur à 0.');
   const bareme = a.immeuble?.bareme_mutation;
   if (!r.mutation?.[bareme]) e.push(`Barème de mutation inconnu « ${bareme} ».`);
   const scenarios = Array.isArray(a.scenarios) ? a.scenarios : [];
@@ -116,7 +128,45 @@ export function valider(a, r) {
 }
 
 // Déballe l'analyse, fusionne les règles et valide. Lève une erreur lisible si l'analyse est invalide.
+export const APPROCHES = ['gre_a_gre', 'rachat_bail', 'reprise_renovation', 'aucun'];
+
+// Complète les hypothèses absentes à partir des règles. Retourne la liste des défauts utilisés et des erreurs bloquantes.
+function completerDefauts(a, r) {
+  const defauts = [];
+  const erreurs = [];
+  const h = a.hypotheses;
+  const absent = (x) => x === null || x === undefined;
+  if (absent(a.immeuble.marche)) { a.immeuble.marche = 'montreal'; defauts.push('marché (Montréal et couronnes)'); }
+  const tga = r.tga?.[a.immeuble.marche];
+  if (!tga) erreurs.push(`Marché inconnu « ${a.immeuble.marche} » (attendu : ${Object.keys(r.tga ?? {}).join(', ')}).`);
+  else {
+    const evaluationDonnee = !absent(h.tga_evaluation);
+    if (!evaluationDonnee) { h.tga_evaluation = tga.evaluation; defauts.push('TGA d’évaluation'); }
+    if (absent(h.tga_sortie)) {
+      // On garde l'écart du marché entre l'évaluation et la sortie.
+      h.tga_sortie = evaluationDonnee && nombre(h.tga_evaluation) ? h.tga_evaluation + (tga.sortie - tga.evaluation) : tga.sortie;
+      defauts.push('TGA de sortie');
+    }
+  }
+  const rp = a.repositionnement = a.repositionnement ?? {};
+  if (absent(rp.approche)) { rp.approche = r.repositionnement.approche_defaut; defauts.push('approche de repositionnement'); }
+  if (!APPROCHES.includes(rp.approche)) erreurs.push(`Approche de repositionnement inconnue « ${rp.approche} » (attendu : ${APPROCHES.join(', ')}).`);
+  else {
+    const base = r.repositionnement[rp.approche] ?? {};
+    for (const [k, x] of Object.entries(base)) if (k !== 'capture_ecart' && k !== 'horizon_mois' && absent(rp[k])) rp[k] = x;
+    if (absent(rp.taux_acceptation)) rp.taux_acceptation = 1;
+    if (absent(rp.seuil_vise)) rp.seuil_vise = r.repositionnement.seuil_vise;
+    if (absent(h.capture_cible) && absent(h.capture_ecart)) { h.capture_ecart = base.capture_ecart ?? 0; defauts.push('cible de loyers'); }
+    if (absent(h.horizon_capture_mois)) { h.horizon_capture_mois = base.horizon_mois ?? 0; defauts.push('délai de capture'); }
+  }
+  if (absent(h.ecarts_pdb)) h.ecarts_pdb = { ...r.prix.ecarts_pdb };
+  return { defauts, erreurs };
+}
+
 export function preparer(analyse, reglesDefaut) {
+  if (analyse?.version === 1 || (analyse && analyse.version === undefined && analyse.unites)) {
+    throw new Error('Fichier de version 1 : lancer « node outils/migrer.mjs "<dossier>" » pour le convertir à la version 2.');
+  }
   const a = deballer(analyse);
   const r = fusionnerRegles(reglesDefaut, analyse?.regles);
   a.unites = Array.isArray(a.unites) ? a.unites : [];
@@ -126,7 +176,9 @@ export function preparer(analyse, reglesDefaut) {
   a.acquisition.travaux = Array.isArray(a.acquisition.travaux) ? a.acquisition.travaux : [];
   a.hypotheses = a.hypotheses ?? {};
   a.immeuble = a.immeuble ?? {};
-  const erreurs = valider(a, r);
+  const complement = completerDefauts(a, r);
+  a.defauts = complement.defauts;
+  const erreurs = complement.erreurs.concat(valider(a, r));
   if (erreurs.length > 0) throw new Error(`Analyse invalide :\n- ${erreurs.join('\n- ')}`);
   if (!nombre(a.hypotheses.horizon_detention_ans)) a.hypotheses.horizon_detention_ans = r.projection.horizon_detention_ans;
   a.hypotheses.horizon_detention_ans = Math.min(10, Math.max(1, Math.round(a.hypotheses.horizon_detention_ans)));

@@ -64,18 +64,18 @@ test('appliquerModifications : chemins pointés, identifiants et valeurs sourcé
   appliquerModifications(d, [
     { chemin: 'acquisition.prix_vise', valeur: 2_000_000 },
     { chemin: 'hypotheses.capture_cible', valeur: 0.85 },
-    { chemin: 'scenarios[A].etapes[1].mois', valeur: 24 },
-    { chemin: 'hypotheses.tga_evaluation', valeur: 0.045 },
+    { chemin: 'scenarios[A].etapes[1].mois', valeur: 30 },
+    { chemin: 'hypotheses.tga_evaluation', valeur: 0.0475 },
     { chemin: 'unites[12].loyer', valeur: 1_250 },
     { chemin: 'regles.financement.programmes.aph_50.taux_reel', valeur: 0.045 },
   ]);
   const a = lireJson(join(d, 'analyse.json'));
   assert.equal(a.acquisition.prix_vise, 2_000_000);
   assert.equal(a.hypotheses.capture_cible, 0.85);
-  assert.equal(a.scenarios[0].etapes[1].mois, 24);
-  assert.equal(a.hypotheses.tga_evaluation.valeur, 0.045);
+  assert.equal(a.scenarios[0].etapes[1].mois, 30);
+  assert.equal(a.hypotheses.tga_evaluation.valeur, 0.0475);
   assert.equal(a.hypotheses.tga_evaluation.etat, 'hypothese');
-  assert.equal(a.hypotheses.tga_evaluation.source, 'Repère 2L : actif semi-optimisé');
+  assert.equal(a.hypotheses.tga_evaluation.source, 'Repère 2L : Montréal et couronnes, septembre 2026');
   assert.equal(a.unites[11].loyer, 1_250);
   assert.equal(a.regles.financement.programmes.aph_50.taux_reel, 0.045);
   assert.equal(readdirSync(join(d, 'historique')).length, 1);

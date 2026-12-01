@@ -74,6 +74,21 @@
       "valeur": 5,
       "source": "Cruncher 2L, juillet 2026",
       "date": "2026-09-14"
+    },
+    "indexation_loyers": {
+      "valeur": 0.025,
+      "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+      "date": "2026-09-10"
+    },
+    "inflation_depenses_reelles": {
+      "valeur": 0.03,
+      "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+      "date": "2026-09-10"
+    },
+    "indexation_baremes": {
+      "valeur": 0.03,
+      "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+      "date": "2026-09-10"
     }
   },
   "financement": {
@@ -90,9 +105,9 @@
           "date": "2026-09-14"
         },
         "taux_test": {
-          "valeur": 0.038,
-          "source": "Pro forma Équinox Capital, juillet 2026",
-          "date": "2026-09-14"
+          "valeur": 0.04,
+          "source": "Pro formas Equinox, septembre 2026 — à confirmer par dossier",
+          "date": "2026-09-22"
         },
         "taux_reel": {
           "valeur": 0.0425,
@@ -127,9 +142,9 @@
           "date": "2026-09-14"
         },
         "taux_test": {
-          "valeur": 0.038,
-          "source": "Pro forma Équinox Capital, juillet 2026",
-          "date": "2026-09-14"
+          "valeur": 0.04,
+          "source": "Pro formas Equinox, septembre 2026 — à confirmer par dossier",
+          "date": "2026-09-22"
         },
         "taux_reel": {
           "valeur": 0.0425,
@@ -164,9 +179,9 @@
           "date": "2026-09-14"
         },
         "taux_test": {
-          "valeur": 0.038,
-          "source": "Pro forma Équinox Capital, juillet 2026",
-          "date": "2026-09-14"
+          "valeur": 0.04,
+          "source": "Pro formas Equinox, septembre 2026 — à confirmer par dossier",
+          "date": "2026-09-22"
         },
         "taux_reel": {
           "valeur": 0.0425,
@@ -201,9 +216,9 @@
           "date": "2026-09-14"
         },
         "taux_test": {
-          "valeur": 0.038,
-          "source": "Pro forma Équinox Capital, juillet 2026",
-          "date": "2026-09-14"
+          "valeur": 0.04,
+          "source": "Pro formas Equinox, septembre 2026 — à confirmer par dossier",
+          "date": "2026-09-22"
         },
         "taux_reel": {
           "valeur": 0.0425,
@@ -211,14 +226,14 @@
           "date": "2026-09-14"
         },
         "amortissement_ans": {
-          "valeur": 40,
-          "source": "Pro forma Équinox Capital, juillet 2026",
-          "date": "2026-09-14"
+          "valeur": 30,
+          "source": "Plan de match Granby et Candiac, 10 septembre 2026 — à confirmer auprès du courtier",
+          "date": "2026-09-22"
         },
         "rcd_min": {
-          "valeur": 1.1,
-          "source": "Pro forma Équinox Capital, juillet 2026",
-          "date": "2026-09-14"
+          "valeur": 1.2,
+          "source": "Plan de match Granby et Candiac, 10 septembre 2026 — à confirmer auprès du courtier",
+          "date": "2026-09-22"
         },
         "prime": {
           "valeur": 0.0467,
@@ -415,23 +430,38 @@
       "valeur": 2.0,
       "source": "Cruncher 2L, juillet 2026",
       "date": "2026-09-14"
+    },
+    "rcd_reel_vivable": {
+      "valeur": 1.2,
+      "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+      "date": "2026-09-10"
+    },
+    "ratio_depenses_min": {
+      "valeur": 0.35,
+      "source": "Fichier courtier, 22 septembre 2026",
+      "date": "2026-09-22"
+    },
+    "rcd_cloture_min": {
+      "valeur": 1.1,
+      "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+      "date": "2026-09-10"
     }
   },
   "decision": {
     "echelle_prix_etendue": {
       "valeur": 0.2,
-      "source": "Hypothèse Claude, à confirmer",
+      "source": "Temporaire, retiré à la tâche 4",
       "date": "2026-11-30"
     },
     "echelle_prix_pas": {
       "valeur": 0.025,
-      "source": "Hypothèse Claude, à confirmer",
+      "source": "Temporaire, retiré à la tâche 4",
       "date": "2026-11-30"
     },
     "marge_retrait": {
       "valeur": 0.07,
-      "source": "Dossier Grande-Allée, juillet 2026",
-      "date": "2026-09-14"
+      "source": "Temporaire, retiré à la tâche 4",
+      "date": "2026-11-30"
     },
     "tga_sensibilite": {
       "valeur": [
@@ -442,7 +472,7 @@
         0.0475,
         0.05
       ],
-      "source": "Hypothèse Claude, à confirmer",
+      "source": "Temporaire, retiré à la tâche 4",
       "date": "2026-11-30"
     }
   },
@@ -470,6 +500,217 @@
       },
       "source": "Cruncher 2L, juillet 2026",
       "date": "2026-09-14"
+    }
+  },
+  "tga": {
+    "montreal": {
+      "evaluation": {
+        "valeur": 0.045,
+        "source": "Pro formas Equinox, septembre 2026 — à confirmer par dossier",
+        "date": "2026-09-22"
+      },
+      "sortie": {
+        "valeur": 0.045,
+        "source": "Pro formas Equinox, septembre 2026 — à confirmer par dossier",
+        "date": "2026-09-22"
+      }
+    },
+    "secondaire": {
+      "evaluation": {
+        "valeur": 0.0475,
+        "source": "Classeur Granby, 1er septembre 2026 — calibré sur un RNN sans fonds de remplacement, à valider par comparables",
+        "date": "2026-09-01"
+      },
+      "sortie": {
+        "valeur": 0.0525,
+        "source": "Classeur Granby, 1er septembre 2026 — calibré sur un RNN sans fonds de remplacement, à valider par comparables",
+        "date": "2026-09-01"
+      }
+    }
+  },
+  "prix": {
+    "ecarts_pdb": {
+      "valeur": {
+        "ouverture": 200,
+        "cible": 150,
+        "plafond": 125
+      },
+      "source": "Classeur Granby, 1er septembre 2026",
+      "date": "2026-09-01"
+    },
+    "echelle_marge": {
+      "valeur": 0.1,
+      "source": "Proposition de Claude, 1er décembre 2026",
+      "date": "2026-12-01"
+    },
+    "echelle_paliers": {
+      "valeur": 9,
+      "source": "Proposition de Claude, 1er décembre 2026",
+      "date": "2026-12-01"
+    },
+    "sensibilite": {
+      "valeur": {
+        "energie_par_porte": 100,
+        "loyer_marche": 25,
+        "repositionnement_par_logement": 2000,
+        "tga_sortie_pdb": 25
+      },
+      "source": "Classeur Granby, 1er septembre 2026",
+      "date": "2026-09-01"
+    },
+    "tga_croise": {
+      "valeur": [
+        0.035,
+        0.0375,
+        0.04,
+        0.0425,
+        0.045,
+        0.0475,
+        0.05,
+        0.0525,
+        0.055
+      ],
+      "source": "Demande d'Éric, 1er décembre 2026",
+      "date": "2026-12-01"
+    },
+    "captures_croisees": {
+      "valeur": [
+        0,
+        0.5,
+        0.75,
+        0.9,
+        1
+      ],
+      "source": "Matrice 2L du 11 août 2026",
+      "date": "2026-12-01"
+    }
+  },
+  "repositionnement": {
+    "approche_defaut": {
+      "valeur": "gre_a_gre",
+      "source": "Proposition de Claude, 1er décembre 2026",
+      "date": "2026-12-01"
+    },
+    "seuil_vise": {
+      "valeur": 0.95,
+      "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+      "date": "2026-09-10"
+    },
+    "acceptations_test": {
+      "valeur": [
+        0.7,
+        0.85,
+        1
+      ],
+      "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+      "date": "2026-09-10"
+    },
+    "gre_a_gre": {
+      "compensation_mois": {
+        "valeur": 24,
+        "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+        "date": "2026-09-10"
+      },
+      "cout_thermopompe": {
+        "valeur": 3500,
+        "source": "Plan de match Granby et Candiac, 10 septembre 2026 — à chiffrer par Industrie Construction",
+        "date": "2026-09-10"
+      },
+      "thermopompes": {
+        "valeur": "toutes",
+        "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+        "date": "2026-09-10"
+      },
+      "capture_ecart": {
+        "valeur": 0.5,
+        "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+        "date": "2026-09-10"
+      },
+      "horizon_mois": {
+        "valeur": 24,
+        "source": "Plan de match Granby et Candiac, 10 septembre 2026",
+        "date": "2026-09-10"
+      }
+    },
+    "rachat_bail": {
+      "compensation_mois": {
+        "valeur": 36,
+        "source": "Classeurs de septembre 2026",
+        "date": "2026-09-14"
+      },
+      "capture_ecart": {
+        "valeur": 0.9,
+        "source": "Standard 2L du 11 août 2026",
+        "date": "2026-09-14"
+      },
+      "horizon_mois": {
+        "valeur": 18,
+        "source": "Dossier Saint-Zotique",
+        "date": "2026-09-14"
+      }
+    },
+    "reprise_renovation": {
+      "indemnite_par_logement": {
+        "valeur": 8000,
+        "source": "Classeur Granby, 1er septembre 2026",
+        "date": "2026-09-01"
+      },
+      "renovation_par_logement": {
+        "valeur": 12000,
+        "source": "Classeur Granby, 1er septembre 2026",
+        "date": "2026-09-01"
+      },
+      "mois_vacance": {
+        "valeur": 2,
+        "source": "Proposition de Claude, 1er décembre 2026",
+        "date": "2026-12-01"
+      },
+      "capture_ecart": {
+        "valeur": 0.9,
+        "source": "Standard 2L du 11 août 2026",
+        "date": "2026-09-01"
+      },
+      "horizon_mois": {
+        "valeur": 18,
+        "source": "Proposition de Claude, 1er décembre 2026",
+        "date": "2026-12-01"
+      }
+    },
+    "aucun": {
+      "capture_ecart": {
+        "valeur": 0,
+        "source": "Proposition de Claude, 1er décembre 2026",
+        "date": "2026-12-01"
+      },
+      "horizon_mois": {
+        "valeur": 0,
+        "source": "Proposition de Claude, 1er décembre 2026",
+        "date": "2026-12-01"
+      }
+    }
+  },
+  "plancher_preteur": {
+    "inflation_depenses_reelles": {
+      "valeur": 0.05,
+      "source": "Fichier courtier, 22 septembre 2026",
+      "date": "2026-09-22"
+    },
+    "indexation_baremes": {
+      "valeur": 0,
+      "source": "Fichier courtier, 22 septembre 2026",
+      "date": "2026-09-22"
+    },
+    "indexation_loyers": {
+      "valeur": 0,
+      "source": "Fichier courtier, 22 septembre 2026",
+      "date": "2026-09-22"
+    }
+  },
+  "rnn": {
+    "fonds_remplacement_inclus": {
+      "valeur": true,
+      "source": "Méthode Equinox, 10 et 22 septembre 2026",
+      "date": "2026-09-22"
     }
   }
 }

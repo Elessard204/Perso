@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyser } from '../moteur/analyser.mjs';
 import { planPresentation } from '../outils/plan-presentation.mjs';
-import { chargerRegles, chargerDemo, copie, toutFini } from './aide.mjs';
+import { chargerRegles, chargerDemoRachat as chargerDemo, copie, toutFini } from './aide.mjs';
 
 const regles = chargerRegles();
 const demo = chargerDemo();

@@ -7,7 +7,7 @@ import { simulerScenario } from '../moteur/scenario.mjs';
 import { tri, rendement } from '../moteur/rendement.mjs';
 import { stress, reserveStress } from '../moteur/stress.mjs';
 import { constanteHypothecaire } from '../moteur/hypotheque.mjs';
-import { chargerRegles, chargerDemo, copie, toutFini } from './aide.mjs';
+import { chargerRegles, chargerDemoRachat as chargerDemo, copie, toutFini } from './aide.mjs';
 
 const PRIX = 2_300_000;
 const { a, r } = preparer(chargerDemo(), chargerRegles());

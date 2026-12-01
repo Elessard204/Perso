@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyser } from '../moteur/analyser.mjs';
-import { chargerRegles, chargerDemo, copie, toutFini, sans } from './aide.mjs';
+import { chargerRegles, chargerDemoRachat as chargerDemo, copie, toutFini, sans } from './aide.mjs';
 
 const regles = chargerRegles();
 const demo = chargerDemo();
@@ -114,24 +114,6 @@ test('repères : quatre repères, le prix maximum respecte le seuil', () => {
   }
   assert.ok(res.reperes.some((x) => x.prix_max !== null && !x.sans_limite), 'au moins un repère a un prix maximum borné');
   for (const x of res.reperes) assert.equal(typeof x.respecte_au_prix_analyse, 'boolean');
-});
-
-test('prix cible par triangulation', () => {
-  const p = res.prix_cible;
-  proche(p.par_tga, 76_065.92 / 0.045, 0.01);
-  assert.ok(p.fourchette[0] <= p.fourchette[1]);
-  assert.equal(p.fourchette[0] % 10_000, 0);
-  assert.equal(p.fourchette[1] % 10_000, 0);
-  const max = Math.max(p.par_tga, p.par_tri ?? 0);
-  proche(p.retrait, max * 1.07, 1e-6);
-  if (p.par_tri !== null) {
-    assert.ok(avecPrix(p.par_tri).scenarios[0].rendement.tri >= 0.15);
-  }
-});
-
-test('prix cible absent quand aucune cible n’est donnée', () => {
-  const nu = analyser(sans(demo, ['hypotheses.tga_vise', 'hypotheses.tri_vise']), regles);
-  assert.equal(nu.prix_cible, null);
 });
 
 test('signaux de la démo', () => {

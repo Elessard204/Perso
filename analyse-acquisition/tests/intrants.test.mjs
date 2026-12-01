@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { v, fusionnerRegles, valider, preparer, reglesPerimees } from '../moteur/intrants.mjs';
-import { chargerRegles, chargerDemo, copie } from './aide.mjs';
+import { chargerRegles, chargerDemoRachat as chargerDemo, copie } from './aide.mjs';
 
 const regles = chargerRegles();
 const demo = chargerDemo();
@@ -38,7 +38,6 @@ const cas = [
   ["Le nombre d'unités (12) ne correspond pas à immeuble.logements (14)", (d) => { d.immeuble.logements = 14; }],
   ['Typologie « 3½ » sans loyer marchand', (d) => { delete d.loyers_marche['3½']; }],
   ["Loyer négatif à l'unité « 1 »", (d) => { d.unites[0].loyer = -5; }],
-  ['Prix demandé manquant', (d) => { delete d.acquisition.prix_demande; }],
   ['Aucun scénario de financement', (d) => { d.scenarios = []; }],
   ['Aucun scénario marqué « base »', (d) => { d.scenarios.forEach((s) => { s.base = false; }); }],
   ['Plusieurs scénarios marqués « base »', (d) => { d.scenarios.forEach((s) => { s.base = true; }); }],
@@ -58,8 +57,8 @@ for (const [message, modifier] of cas) {
 test('plusieurs erreurs sont toutes rapportées', () => {
   const d = copie(demo);
   d.unites = [];
-  delete d.acquisition.prix_demande;
-  assert.throws(() => preparer(d, regles), (e) => e.message.includes('Aucune unité') && e.message.includes('Prix demandé'));
+  d.scenarios = [];
+  assert.throws(() => preparer(d, regles), (e) => e.message.includes('Aucune unité') && e.message.includes('Aucun scénario'));
 });
 
 test('règles périmées après six mois', () => {
