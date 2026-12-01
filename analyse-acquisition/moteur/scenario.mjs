@@ -1,7 +1,8 @@
 // Simulation mensuelle d'un scénario de financement sur 120 mois.
 // Les événements d'un mois (déboursés de travaux, refinancement, renouvellement) surviennent en fin de mois.
 import { tauxMensuel, paiementMensuel } from './hypotheque.mjs';
-import { exploitation, depensesReelles, depensesParPorte } from './exploitation.mjs';
+import { exploitation, depensesReelles, depensesParPorte, rnnValeur } from './exploitation.mjs';
+import { planRepositionnement } from './repositionnement.mjs';
 import { capaciteEmprunt } from './financement.mjs';
 
 const MOIS_TOTAL = 120;
@@ -39,6 +40,7 @@ function serviceAnnuelCourant(prets) {
 
 export function simulerScenario(scenario, prix, ctx) {
   const { a, r, rev, calendrier, projet } = ctx;
+  const plan = ctx.plan ?? planRepositionnement(rev, a, r);
   const tga = a.hypotheses.tga_evaluation;
   const logements = a.unites.length;
   const etapes = scenario.etapes ?? [];
@@ -48,7 +50,9 @@ export function simulerScenario(scenario, prix, ctx) {
   const estFinancable = (t) => moisPremierRefi === null || t.mois < moisPremierRefi;
   const travauxFinancables = somme(travaux.filter(estFinancable).map((t) => t.montant));
   const accessoiresMensuel = rev.accessoires_annuel / 12;
-  const rneEnPlace = exploitation(rev.accessoires_annuel + rev.loyers_en_place_annuel, a, r).rne;
+  const exploitationEnPlace = exploitation(rev.accessoires_annuel + rev.loyers_en_place_annuel, a, r);
+  const rneEnPlace = exploitationEnPlace.rne;
+  const fondsInclus = r.rnn?.fonds_remplacement_inclus !== false;
 
   // ---- Clôture -------------------------------------------------------------
   const prets = [];
@@ -65,13 +69,14 @@ export function simulerScenario(scenario, prix, ctx) {
         amortissementMois: 0, rembourseAuRefi: e.rembourse_au_refinancement !== false, brutOrigine: e.montant ?? 0 }));
     } else if (e.type === 'pret' && e.programme) {
       const prog = r.financement.programmes[e.programme];
-      const cap = capaciteEmprunt({ rne: rneEnPlace, valeur: Math.min(prix, rneEnPlace / tga), programme: prog });
+      const cap = capaciteEmprunt({ rne: rneEnPlace, valeur: Math.min(prix, rnnValeur(exploitationEnPlace, r) / tga), programme: prog });
       avancesCloture += cap.avance_nette;
       prets.push(creerPret({ nom: e.nom ?? prog.nom, genre: 'pret', solde: cap.pret_brut, taux: prog.taux_reel,
         amortissementMois: prog.amortissement_ans * 12, termeMois: (e.terme_ans ?? 0) * 12,
         tauxRenouvellement: e.taux_renouvellement, rembourseAuRefi: true, brutOrigine: cap.pret_brut }));
       pretsCloture.push({ nom: e.nom ?? prog.nom, programme: e.programme, pret_brut: cap.pret_brut, avance_nette: cap.avance_nette,
-        prime: cap.prime, frais: 0, taux: prog.taux_reel, amortissement_ans: prog.amortissement_ans, contrainte: cap.contrainte });
+        prime: cap.prime, frais: 0, taux: prog.taux_reel, amortissement_ans: prog.amortissement_ans, contrainte: cap.contrainte,
+        plafond_rcd: cap.plafond_rcd, plafond_rpv: cap.plafond_rpv });
     } else if (e.type === 'pret') {
       const part = e.part_travaux_financee ?? 0;
       const avance = (e.rpv_prix ?? 0) * prix;
@@ -96,7 +101,9 @@ export function simulerScenario(scenario, prix, ctx) {
     }
     return t.montant;
   };
-  const travauxCloture = somme(travaux.filter((t) => t.mois === 0).map(sortieTravaux));
+  // Sorties datées du programme de repositionnement (thermopompes, reprises) : payées par l'équité.
+  const sortiesProgramme = (m) => somme(plan.sorties.filter((x) => x.mois === m).map((x) => x.montant));
+  const travauxCloture = somme(travaux.filter((t) => t.mois === 0).map(sortieTravaux)) + sortiesProgramme(0);
   const miseDeFonds = prix + projet.frais_transaction + projet.mutation.droits + projet.courtage + fraisPreteurs
     + travauxCloture - avancesCloture - balanceVente;
 
@@ -109,7 +116,12 @@ export function simulerScenario(scenario, prix, ctx) {
 
   // ---- Boucle mensuelle ------------------------------------------------------
   const pp = depensesParPorte(a, r);
-  const fixesAnnuelles = depensesReelles(a) + pp.entretien + pp.conciergerie + pp.fonds_remplacement;
+  const reellesAnnuelles = depensesReelles(a);
+  const baremesAnnuels = pp.entretien + pp.conciergerie + pp.fonds_remplacement;
+  const P = r.projection;
+  const fixesDeLAnnee = (annee) => reellesAnnuelles * Math.pow(1 + P.inflation_depenses_reelles, annee) + baremesAnnuels * Math.pow(1 + P.indexation_baremes, annee);
+  // Ajout à la valeur quand le fonds de remplacement est exclu du RNN de valeur.
+  const ajoutValeur = (annee) => (fondsInclus ? 0 : pp.fonds_remplacement * Math.pow(1 + P.indexation_baremes, annee));
   const pctVariable = r.depenses.gestion_pct_rbe + r.depenses.autres_pct_rbe;
   const M = { loyers: [], rbp: [], rbe: [], depenses: [], rne: [], service_dette: [], interets: [], capital: [],
     flux_exploitation: [], flux_equite: [-miseDeFonds], solde_dette: [somme(prets.map((p) => p.solde))] };
@@ -120,15 +132,15 @@ export function simulerScenario(scenario, prix, ctx) {
 
   for (let m = 1; m <= MOIS_TOTAL; m++) {
     const annee = Math.floor((m - 1) / 12);
-    const loyers = calendrier[m - 1] * Math.pow(1 + r.projection.indexation_revenus, annee);
-    const rbp = loyers + accessoiresMensuel * Math.pow(1 + r.projection.indexation_revenus, annee);
+    const facteurRevenus = Math.pow(1 + P.indexation_loyers, annee);
+    const loyers = calendrier[m - 1] * facteurRevenus;
+    const rbp = loyers + accessoiresMensuel * facteurRevenus;
     const rbe = rbp * (1 - r.depenses.vacance);
-    const depenses = fixesAnnuelles / 12 * Math.pow(1 + r.projection.inflation_depenses, annee) + pctVariable * rbe;
+    const depenses = fixesDeLAnnee(annee) / 12 + pctVariable * rbe;
     const rne = rbe - depenses;
-    const facteurRevenus = Math.pow(1 + r.projection.indexation_revenus, annee);
     // Rythme annuel du mois : sert au dimensionnement du refinancement et aux tests de stress.
     const instantaneDuMois = () => ({ rbp: rbp * 12, rbp_en_place: (loyersDepart + accessoiresMensuel) * 12 * facteurRevenus,
-      depenses_fixes: fixesAnnuelles * Math.pow(1 + r.projection.inflation_depenses, annee), ratio_depenses: rbe > 0 ? depenses / rbe : 0 });
+      depenses_fixes: fixesDeLAnnee(annee), ratio_depenses: rbe > 0 ? depenses / rbe : 0, ajout_valeur: ajoutValeur(annee) });
     let interets = 0;
     let capital = 0;
     for (const p of prets) {
@@ -141,14 +153,15 @@ export function simulerScenario(scenario, prix, ctx) {
     const fluxExploitation = rne - service;
 
     // Événements de fin de mois.
-    let sortiesCapital = negociationDuMois(m);
+    let sortiesCapital = negociationDuMois(m) + sortiesProgramme(m);
     for (const t of travaux.filter((x) => x.mois === m)) sortiesCapital += sortieTravaux(t);
     let encaisse = 0;
     for (const e of refis.filter((x) => x.mois === m)) {
       const prog = r.financement.programmes[e.programme];
       const rneRefi = rne * 12; // rythme annuel du mois, indexation comprise
       const base = e.base_rpv === 'cout_acquisition' ? 'cout_acquisition' : 'valeur_economique';
-      const valeur = base === 'cout_acquisition' ? projet.cout_total : rneRefi / tga;
+      const valeurEconomique = (rneRefi + ajoutValeur(annee)) / tga;
+      const valeur = base === 'cout_acquisition' ? projet.cout_total : valeurEconomique;
       const cap = capaciteEmprunt({ rne: rneRefi, valeur, programme: prog });
       const rembourses = prets.filter((p) => p.genre === 'pret' || p.rembourseAuRefi);
       const soldes = somme(rembourses.map((p) => p.solde));
@@ -161,7 +174,7 @@ export function simulerScenario(scenario, prix, ctx) {
         tauxRenouvellement: e.taux_renouvellement, rembourseAuRefi: true, brutOrigine: cap.pret_brut });
       prets.push(pretFinal);
       refinancements.push({ mois: m, programme: e.programme, nom: e.nom ?? prog.nom, rne: rneRefi, valeur, base_rpv: base,
-        valeur_economique: rneRefi / tga, capacite: cap, soldes_rembourses: soldes, frais, encaisse_liberee: encaisseRefi,
+        valeur_economique: valeurEconomique, capacite: cap, soldes_rembourses: soldes, frais, encaisse_liberee: encaisseRefi,
         taux_reel: prog.taux_reel, amortissement_ans: prog.amortissement_ans,
         service_annuel_total: serviceAnnuelCourant(prets), instantane: instantaneDuMois() });
     }
@@ -200,7 +213,7 @@ export function simulerScenario(scenario, prix, ctx) {
     const solde = M.solde_dette[an * 12];
     annuel.push({ an, rbp: tranche(M.rbp), rbe: tranche(M.rbe), depenses: tranche(M.depenses), rne, service_dette: service,
       interets: tranche(M.interets), capital: tranche(M.capital), flux, flux_cumule: cumul, solde_dette: solde,
-      rcd: service > 0 ? rne / service : 0, valeur: rne / tga, equite: rne / tga - solde });
+      rcd: service > 0 ? rne / service : 0, valeur: (rne + ajoutValeur(an - 1)) / tga, equite: (rne + ajoutValeur(an - 1)) / tga - solde });
   }
 
   // ---- Équité et situation stabilisée ----------------------------------------
@@ -211,7 +224,7 @@ export function simulerScenario(scenario, prix, ctx) {
   const encaisseLiberee = refi ? refi.encaisse_liberee : 0;
   const rneStab = refi ? refi.rne : instantane12.rne;
   const serviceStab = refi ? refi.service_annuel_total : instantane12.service;
-  const valeurRefi = rneStab / tga;
+  const valeurRefi = (rneStab + (refi ?? instantane12).instantane.ajout_valeur) / tga;
   const detteRefi = refi ? M.solde_dette[refi.mois] : instantane12.solde;
   const argentQuiReste = equiteTotale - encaisseLiberee;
   const fluxStab = rneStab - serviceStab;
@@ -221,6 +234,7 @@ export function simulerScenario(scenario, prix, ctx) {
     cloture: { prets: pretsCloture, balance_vente: balanceVente, frais_preteurs: fraisPreteurs, mise_de_fonds: miseDeFonds },
     refinancement: refi,
     refinancements,
+    ajout_valeur_par_an: Array.from({ length: MOIS_TOTAL / 12 }, (_, k) => ajoutValeur(k)),
     mensuel: M,
     annuel,
     equite: {

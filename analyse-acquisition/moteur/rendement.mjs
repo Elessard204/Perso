@@ -37,7 +37,8 @@ export function rendement(sim, ctx) {
   const horizonAns = a.hypotheses.horizon_detention_ans;
   const H = horizonAns * 12;
   const rneSortie = sim.mensuel.rne.slice(H - 12, H).reduce((s, x) => s + x, 0);
-  const prixVente = Math.max(0, rneSortie / a.hypotheses.tga_evaluation);
+  // Vente au TGA de sortie, sur le RNN de valeur de la dernière année.
+  const prixVente = Math.max(0, (rneSortie + sim.ajout_valeur_par_an[horizonAns - 1]) / (a.hypotheses.tga_sortie ?? a.hypotheses.tga_evaluation));
   const fraisVente = r.projection.frais_vente * prixVente;
   const soldeDette = sim.mensuel.solde_dette[H];
   const produitNet = prixVente - fraisVente - soldeDette;

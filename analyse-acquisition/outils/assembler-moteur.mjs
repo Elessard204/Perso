@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { RACINE_COMPETENCE } from './dossier.mjs';
 
 // Ordre des dépendances.
-const MODULES = ['hypotheque', 'mutation', 'intrants', 'revenus', 'exploitation', 'projet', 'financement', 'scenario',
+const MODULES = ['hypotheque', 'mutation', 'intrants', 'revenus', 'exploitation', 'repositionnement', 'projet', 'financement', 'scenario',
   'rendement', 'stress', 'partenaires', 'decision', 'analyser'];
 
 // Retire les imports et le mot-clé export d'un module, et vérifie l'absence de noms en double.

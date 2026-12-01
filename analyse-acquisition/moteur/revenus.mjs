@@ -48,20 +48,27 @@ export function moisDeCapture(echeance, dateCloture) {
 }
 
 // Loyer mensuel total (hors accessoires, avant indexation) pour les mois 1 à 120.
-export function calendrierLoyers(rev, a, r) {
+// `plan` : plan de repositionnement; sans lui, les loyers cibles du rôle et le blocage par échéance s'appliquent.
+export function calendrierLoyers(rev, a, r, plan = null) {
   const horizon = a.hypotheses.horizon_capture_mois ?? 0;
   const delai = r.projet.delai_location_mois ?? 0;
+  const approche = plan ? plan.approche : 'rachat_bail';
+  const unites = plan ? plan.unites : rev.unites;
+  const vacance = plan ? plan.mois_vacance : 0;
   const cal = new Array(120).fill(0);
-  for (const u of rev.unites) {
+  for (const u of unites) {
     const moisCapture = u.vacante ? null : moisDeCapture(u.echeance, a.acquisition.date_cloture);
     for (let m = 1; m <= 120; m++) {
+      const rampe = horizon <= 0 ? 1 : Math.min(1, m / horizon);
       let loyer;
       if (u.vacante) loyer = m > delai ? u.cible : 0;
-      else {
-        // La hausse suit la rampe de l'horizon; un bail en cours la retarde jusqu'à son échéance.
-        const rampe = horizon <= 0 ? 1 : Math.min(1, m / horizon);
-        loyer = moisCapture !== null && m < moisCapture ? u.loyer : u.loyer + (u.cible - u.loyer) * rampe;
-      }
+      else if (approche === 'gre_a_gre') loyer = u.loyer + (u.cible - u.loyer) * rampe; // entente avec le locataire en place, dès la clôture
+      else if (approche === 'reprise_renovation') {
+        if (!u.repris || m < u.mois_debut) loyer = u.loyer;
+        else loyer = m < u.mois_debut + vacance ? 0 : u.cible; // vide pendant les travaux, puis au marché
+      } else if (approche === 'aucun') loyer = u.loyer;
+      // Rachats de bail : un bail en cours retarde la hausse jusqu'à son échéance.
+      else loyer = moisCapture !== null && m < moisCapture ? u.loyer : u.loyer + (u.cible - u.loyer) * rampe;
       cal[m - 1] += loyer;
     }
   }

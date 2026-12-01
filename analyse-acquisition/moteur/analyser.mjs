@@ -3,6 +3,7 @@ import { preparer } from './intrants.mjs';
 import { analyserRevenus, calendrierLoyers } from './revenus.mjs';
 import { niveauxCapture, sensibiliteValeur, indicateurs } from './exploitation.mjs';
 import { compteProjet } from './projet.mjs';
+import { planRepositionnement } from './repositionnement.mjs';
 import { simulerScenario } from './scenario.mjs';
 import { rendement } from './rendement.mjs';
 import { stress, reserveStress } from './stress.mjs';
@@ -13,13 +14,14 @@ export function analyser(analyse, reglesDefaut) {
   const { a, r } = preparer(analyse, reglesDefaut);
   const prixAnalyse = a.acquisition.prix_vise ?? a.acquisition.prix_demande;
   const rev = analyserRevenus(a, r);
-  const calendrier = calendrierLoyers(rev, a, r);
+  const plan = planRepositionnement(rev, a, r);
+  const calendrier = calendrierLoyers(rev, a, r, plan);
   const niveaux = niveauxCapture(rev, a, r);
 
   // Calcul complet d'un scénario à un prix donné.
   const calculer = (scenario, prix) => {
-    const projet = compteProjet(prix, rev, a, r);
-    const ctx = { a, r, rev, calendrier, projet };
+    const projet = compteProjet(prix, rev, a, r, plan);
+    const ctx = { a, r, rev, calendrier, projet, plan };
     const sim = simulerScenario(scenario, prix, ctx);
     const rend = rendement(sim, ctx);
     const lignesStress = stress(sim, ctx);
@@ -56,6 +58,7 @@ export function analyser(analyse, reglesDefaut) {
     prix_analyse: prixAnalyse,
     immeuble: { nom: a.immeuble.nom ?? '', adresse: a.immeuble.adresse ?? '', municipalite: a.immeuble.municipalite ?? '', logements: a.unites.length },
     revenus: rev,
+    repositionnement: plan,
     niveaux,
     sensibilite_valeur: sensibiliteValeur(niveaux, r),
     indicateurs: base.ind,
