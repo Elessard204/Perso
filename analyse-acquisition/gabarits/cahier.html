@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>§TITRE§</title>
+<style>
+:root { --encre: #16202b; --encre-2: #55626f; --trait: #d9dee5; --accent: #0f4a96; --doux: #eef1f5; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: var(--encre); font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+main { max-width: 1000px; margin: 0 auto; padding: 28px 16px 56px; }
+h1 { font-size: 1.5rem; margin: 0; }
+h2 { font-size: 1.05rem; margin: 28px 0 8px; padding-top: 12px; border-top: 2px solid var(--accent); }
+p { margin: 4px 0; } .note { color: var(--encre-2); font-size: 0.86rem; }
+.faits { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 14px 0; padding: 12px 14px; background: var(--doux); border-radius: 6px; }
+.faits div { display: flex; flex-direction: column; } .faits b { font-size: 1.15rem; } .faits span { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--encre-2); }
+.defile { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--trait); }
+th:first-child, td:first-child, td.t, th.t { text-align: left; }
+thead th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--encre-2); border-bottom: 2px solid var(--trait); }
+tr.total td { font-weight: 600; border-top: 2px solid var(--trait); }
+ol { padding-left: 1.3em; } li + li { margin-top: 6px; }
+footer { margin-top: 28px; color: var(--encre-2); font-size: 0.8rem; }
+@media print { main { max-width: none; padding: 0; } h2 { break-after: avoid; } table { font-size: 8.5pt; } .defile { overflow: visible; } }
+</style>
+</head>
+<body>
+<main>
+§CORPS§
+</main>
+</body>
+</html>

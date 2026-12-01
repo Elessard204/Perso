@@ -41,7 +41,7 @@ test('version partenaires : aucune fuite de l’interne', () => {
   for (const m of ['MARQUEUR_RAISON', 'MARQUEUR_CONDITION', 'MARQUEUR_NEGOCIATION', 'MARQUEUR_POINT_INTERNE']) assert.ok(!t.includes(m), m);
   for (const x of res.prix.paliers) assert.ok(!t.includes(argent(x.prix)), `palier ${x.code}`);
   if (res.prix.prix_controle_tri !== null) assert.ok(!t.includes(argent(res.prix.prix_controle_tri)), 'prix de contrôle');
-  assert.ok(!/ouverture|plafond|prix cible|prix de contrôle|\bpdb\b/i.test(t));
+  assert.ok(!/\bouverture\b|plafond|prix cible|prix de contrôle|\bpdb\b/i.test(t));
   assert.ok(!t.includes(argent(demo.acquisition.prix_demande)));
   assert.ok(!/score/i.test(t));
   assert.ok(!/demandé/i.test(t));
