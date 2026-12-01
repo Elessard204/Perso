@@ -208,6 +208,8 @@ node outils/migrer.mjs "<dossier>"
 
 La migration garde les conventions d'origine (rachats de bail, règles de l'époque épinglées dans le dossier), pour qu'aucun chiffre ne change en silence.
 
+Elle pose aussi `repositionnement.vacants_au_marche: false` : dans la version 1, un logement vacant suivait la cible de loyers comme les autres au lieu de se relouer au plein marché. Ne retire pas ce champ d'un dossier migré sans le dire à Éric : les chiffres bougent. Pour reproduire un ancien classeur dans un dossier neuf, pose-le à `false`.
+
 ## Limites à dire quand elles jouent
 
 - Tout est avant impôt.
