@@ -1,6 +1,7 @@
 // Simulation mensuelle d'un scénario de financement sur 120 mois.
 // Les événements d'un mois (déboursés de travaux, refinancement, renouvellement) surviennent en fin de mois.
 import { tauxMensuel, paiementMensuel } from './hypotheque.mjs';
+import { moisEntre } from './intrants.mjs';
 import { exploitation, depensesReelles, depensesParPorte, rnnValeur } from './exploitation.mjs';
 import { planRepositionnement } from './repositionnement.mjs';
 import { capaciteEmprunt } from './financement.mjs';
@@ -12,11 +13,20 @@ function somme(tableau) {
 }
 
 // Crée un prêt actif. `amortissementMois` = 0 : intérêts seulement.
-function creerPret({ nom, genre, solde, taux, amortissementMois, termeMois, tauxRenouvellement, rembourseAuRefi, brutOrigine }) {
+function creerPret({ nom, genre, solde, taux, amortissementMois, termeMois, tauxRenouvellement, rembourseAuRefi, brutOrigine, paiementFixe }) {
   const pret = { nom, genre, solde, taux, amortissementMois, termeMois: termeMois || 0, moisDepuisDebut: 0,
     tauxRenouvellement: tauxRenouvellement ?? null, rembourseAuRefi, brutOrigine, paiement: 0 };
   recalculerPaiement(pret);
+  // Prêt assumé : le paiement réel du prêteur l'emporte sur le paiement calculé.
+  if (paiementFixe) pret.paiement = paiementFixe;
   return pret;
+}
+
+// Nombre de mois qu'il reste à un prêt d'après son paiement réel.
+function moisRestants(solde, taux, paiement) {
+  const i = tauxMensuel(taux);
+  if (i <= 0) return Math.ceil(solde / paiement);
+  return Math.ceil(-Math.log(1 - solde * i / paiement) / Math.log(1 + i));
 }
 
 function recalculerPaiement(pret) {
@@ -28,9 +38,9 @@ function servirUnMois(pret) {
   if (pret.solde <= 0) return { interets: 0, capital: 0 };
   if (pret.amortissementMois <= 0) return { interets: pret.solde * pret.taux / 12, capital: 0 };
   const interets = pret.solde * tauxMensuel(pret.taux);
-  const capital = Math.min(pret.solde, pret.paiement - interets);
+  const capital = Math.max(0, Math.min(pret.solde, pret.paiement - interets));
   pret.solde -= capital;
-  pret.amortissementMois -= 1;
+  pret.amortissementMois = Math.max(1, pret.amortissementMois - 1);
   return { interets, capital };
 }
 
@@ -62,14 +72,32 @@ export function simulerScenario(scenario, prix, ctx) {
   let avancesCloture = 0;
   let partTravauxFinancee = 0;
   let pretTravaux = null;
+  let capaciteCloture = null;
+  const rcdVivable = r.reperes?.rcd_reel_vivable ?? null;
   for (const e of etapes.filter((x) => (x.mois ?? 0) === 0)) {
     if (e.type === 'balance_vente') {
       balanceVente += e.montant ?? 0;
       prets.push(creerPret({ nom: e.nom ?? 'Balance de vente', genre: 'balance_vente', solde: e.montant ?? 0, taux: e.taux ?? 0,
         amortissementMois: 0, rembourseAuRefi: e.rembourse_au_refinancement !== false, brutOrigine: e.montant ?? 0 }));
+    } else if (e.type === 'pret_assume') {
+      // Hypothèque du vendeur assumée : le solde tient lieu d'avance, le service est celui du prêt en place.
+      const restant = e.paiement_mensuel ? moisRestants(e.solde, e.taux, e.paiement_mensuel) : e.amortissement_restant_mois;
+      const echeanceMois = moisEntre(a.acquisition.date_cloture, e.echeance);
+      const frais = e.frais ?? 0;
+      fraisPreteurs += frais;
+      avancesCloture += e.solde;
+      const pret = creerPret({ nom: e.nom ?? 'Prêt assumé', genre: 'assume', solde: e.solde, taux: e.taux, amortissementMois: restant,
+        termeMois: echeanceMois, tauxRenouvellement: e.taux_renouvellement, rembourseAuRefi: true, brutOrigine: e.solde,
+        paiementFixe: e.paiement_mensuel ?? null });
+      pret.echeanceMois = echeanceMois;
+      prets.push(pret);
+      pretsCloture.push({ nom: pret.nom, programme: null, assume: true, pret_brut: e.solde, avance_nette: e.solde, prime: 0, frais,
+        taux: e.taux, amortissement_ans: restant / 12, contrainte: 'assumé', echeance_mois: echeanceMois, paiement_mensuel: pret.paiement });
     } else if (e.type === 'pret' && e.programme) {
       const prog = r.financement.programmes[e.programme];
-      const cap = capaciteEmprunt({ rne: rneEnPlace, valeur: Math.min(prix, rnnValeur(exploitationEnPlace, r) / tga), programme: prog });
+      const cap = capaciteEmprunt({ rne: rneEnPlace, valeur: Math.min(prix, rnnValeur(exploitationEnPlace, r) / tga), programme: prog,
+        rcd_reel_vise: e.rcd_reel_vise ?? null, rcd_vivable: rcdVivable });
+      capaciteCloture = capaciteCloture ?? cap;
       avancesCloture += cap.avance_nette;
       prets.push(creerPret({ nom: e.nom ?? prog.nom, genre: 'pret', solde: cap.pret_brut, taux: prog.taux_reel,
         amortissementMois: prog.amortissement_ans * 12, termeMois: (e.terme_ans ?? 0) * 12,
@@ -79,7 +107,7 @@ export function simulerScenario(scenario, prix, ctx) {
         plafond_rcd: cap.plafond_rcd, plafond_rpv: cap.plafond_rpv });
     } else if (e.type === 'pret') {
       const part = e.part_travaux_financee ?? 0;
-      const avance = (e.rpv_prix ?? 0) * prix;
+      const avance = e.montant ?? (e.rpv_prix ?? 0) * prix;
       const engagement = avance + part * travauxFinancables;
       const frais = (e.frais_pct ?? 0) * engagement;
       fraisPreteurs += frais;
@@ -106,6 +134,10 @@ export function simulerScenario(scenario, prix, ctx) {
   const travauxCloture = somme(travaux.filter((t) => t.mois === 0).map(sortieTravaux)) + sortiesProgramme(0);
   const miseDeFonds = prix + projet.frais_transaction + projet.mutation.droits + projet.courtage + fraisPreteurs
     + travauxCloture - avancesCloture - balanceVente;
+  // Dette totale à la clôture, toutes dettes comprises : un prêt assumé, une balance de vente ou un 2e rang
+  // échappent aux plafonds des programmes.
+  const detteCloture = somme(prets.map((p) => p.solde));
+  const serviceCloture = serviceAnnuelCourant(prets);
 
   // ---- Frais de négociation : décaissés au rythme de la hausse des loyers ----
   const loyersDepart = rev.loyers_en_place_annuel / 12;
@@ -162,11 +194,12 @@ export function simulerScenario(scenario, prix, ctx) {
       const base = e.base_rpv === 'cout_acquisition' ? 'cout_acquisition' : 'valeur_economique';
       const valeurEconomique = (rneRefi + ajoutValeur(annee)) / tga;
       const valeur = base === 'cout_acquisition' ? projet.cout_total : valeurEconomique;
-      const cap = capaciteEmprunt({ rne: rneRefi, valeur, programme: prog });
-      const rembourses = prets.filter((p) => p.genre === 'pret' || p.rembourseAuRefi);
+      const cap = capaciteEmprunt({ rne: rneRefi, valeur, programme: prog, rcd_reel_vise: e.rcd_reel_vise ?? null, rcd_vivable: rcdVivable });
+      const rembourses = prets.filter((p) => p.genre === 'pret' || p.genre === 'assume' || p.rembourseAuRefi);
+      const avantEcheance = rembourses.some((p) => p.genre === 'assume' && m < p.echeanceMois);
       const soldes = somme(rembourses.map((p) => p.solde));
       for (const p of rembourses) prets.splice(prets.indexOf(p), 1);
-      const frais = e.frais ?? 0;
+      const frais = (e.frais ?? 0) + (e.penalite ?? 0);
       const encaisseRefi = cap.avance_nette - soldes - frais;
       encaisse += encaisseRefi;
       pretFinal = creerPret({ nom: e.nom ?? prog.nom, genre: 'pret', solde: cap.pret_brut, taux: prog.taux_reel,
@@ -175,7 +208,7 @@ export function simulerScenario(scenario, prix, ctx) {
       prets.push(pretFinal);
       refinancements.push({ mois: m, programme: e.programme, nom: e.nom ?? prog.nom, rne: rneRefi, valeur, base_rpv: base,
         valeur_economique: valeurEconomique, capacite: cap, soldes_rembourses: soldes, frais, encaisse_liberee: encaisseRefi,
-        taux_reel: prog.taux_reel, amortissement_ans: prog.amortissement_ans,
+        taux_reel: prog.taux_reel, amortissement_ans: prog.amortissement_ans, avant_echeance_assume: avantEcheance,
         service_annuel_total: serviceAnnuelCourant(prets), instantane: instantaneDuMois() });
     }
     // Renouvellement de terme : nouveau taux s'il est précisé, paiement recalculé sur le solde.
@@ -183,6 +216,7 @@ export function simulerScenario(scenario, prix, ctx) {
       if (p.termeMois > 0 && p.moisDepuisDebut > 0 && p.moisDepuisDebut % p.termeMois === 0 && p.tauxRenouvellement !== null) {
         p.taux = p.tauxRenouvellement;
         recalculerPaiement(p);
+        if (p.genre === 'assume') p.termeMois = 0; // un seul renouvellement modélisé pour le prêt assumé
       }
     }
     apportsApresCloture += sortiesCapital;
@@ -192,11 +226,11 @@ export function simulerScenario(scenario, prix, ctx) {
     M.flux_equite.push(fluxExploitation - sortiesCapital + encaisse);
     M.solde_dette.push(somme(prets.map((p) => p.solde)));
     if (m === 12) {
-      const principal = prets.filter((p) => p.genre === 'pret');
+      const principal = prets.filter((p) => p.genre === 'pret' || p.genre === 'assume');
       instantane12 = { rne: rne * 12, instantane: instantaneDuMois(), service: serviceAnnuelCourant(prets), solde: M.solde_dette[12],
         brut: somme(principal.map((p) => p.brutOrigine)), taux: principal[0]?.taux ?? 0,
         amortissementAns: principal[0] ? Math.round((principal[0].amortissementMois + (principal[0].amortissementMois > 0 ? 12 : 0)) / 12) : 0,
-        serviceAutres: somme(prets.filter((p) => p.genre !== 'pret').map((p) => p.solde * p.taux)) };
+        serviceAutres: somme(prets.filter((p) => p.genre === 'balance_vente').map((p) => p.solde * p.taux)) };
     }
   }
 
@@ -231,7 +265,9 @@ export function simulerScenario(scenario, prix, ctx) {
 
   return {
     id: scenario.id, nom: scenario.nom, base: scenario.base === true,
-    cloture: { prets: pretsCloture, balance_vente: balanceVente, frais_preteurs: fraisPreteurs, mise_de_fonds: miseDeFonds },
+    cloture: { prets: pretsCloture, balance_vente: balanceVente, frais_preteurs: fraisPreteurs, mise_de_fonds: miseDeFonds,
+      dette_totale: detteCloture, service_annuel: serviceCloture,
+      rcd: serviceCloture > 0 ? rneEnPlace / serviceCloture : null, rpv: prix > 0 ? detteCloture / prix : null },
     refinancement: refi,
     refinancements,
     ajout_valeur_par_an: Array.from({ length: MOIS_TOTAL / 12 }, (_, k) => ajoutValeur(k)),
@@ -248,6 +284,7 @@ export function simulerScenario(scenario, prix, ctx) {
       rne: rneStab, service_annuel: serviceStab, rcd: serviceStab > 0 ? rneStab / serviceStab : 0, flux: fluxStab,
       flux_par_porte_mois: logements > 0 ? fluxStab / logements / 12 : 0,
       pret_brut: refi ? refi.capacite.pret_brut : instantane12.brut,
+      pret_vivable: refi ? refi.capacite.pret_vivable : (capaciteCloture ? capaciteCloture.pret_vivable : null),
       taux_reel: refi ? refi.taux_reel : instantane12.taux,
       amortissement_ans: refi ? refi.amortissement_ans : instantane12.amortissementAns,
       service_autres: refi ? refi.service_annuel_total - refi.capacite.service_annuel : instantane12.serviceAutres,

@@ -102,12 +102,27 @@ export function valider(a, r) {
     }
   }
   const horizonMois = Math.min(10, Math.max(1, Math.round(nombre(h.horizon_detention_ans) ? h.horizon_detention_ans : r.projection.horizon_detention_ans))) * 12;
-  const typesEtape = ['pret', 'balance_vente', 'refinancement'];
+  const typesEtape = ['pret', 'balance_vente', 'refinancement', 'pret_assume'];
   for (const s of scenarios) {
     for (const et of s.etapes ?? []) {
       if (et.type === 'pret' && (et.mois ?? 0) !== 0) e.push(`Scénario « ${s.id} » : un prêt d’acquisition doit être au mois 0 (clôture); un financement ultérieur est un refinancement.`);
       if (et.type === 'balance_vente' && (et.mois ?? 0) !== 0) e.push(`Scénario « ${s.id} » : une balance de vente doit être au mois 0 (clôture).`);
-      if (et.type === 'pret' && !et.programme && !nombre(et.rpv_prix)) e.push(`Scénario « ${s.id} » : un prêt sans programme doit préciser « rpv_prix ».`);
+      if (et.type === 'pret' && !et.programme && !nombre(et.rpv_prix) && !nombre(et.montant)) e.push(`Scénario « ${s.id} » : un prêt sans programme doit préciser « rpv_prix » ou « montant ».`);
+      if (et.type === 'pret_assume') {
+        const refis = (s.etapes ?? []).filter((x) => x.type === 'refinancement' && nombre(x.mois));
+        const ech = moisEntre(a.acquisition?.date_cloture, et.echeance);
+        if ((et.mois ?? 0) !== 0) e.push(`Scénario « ${s.id} » : un prêt assumé doit être au mois 0 (clôture).`);
+        if (!nombre(et.solde) || et.solde <= 0 || !nombre(et.taux) || et.taux < 0) e.push(`Scénario « ${s.id} », prêt assumé : solde et taux requis.`);
+        else if (!nombre(et.paiement_mensuel) && !(nombre(et.amortissement_restant_mois) && et.amortissement_restant_mois > 0)) {
+          e.push(`Scénario « ${s.id} », prêt assumé : préciser « paiement_mensuel » ou « amortissement_restant_mois ».`);
+        } else if (nombre(et.paiement_mensuel) && et.paiement_mensuel <= et.solde * (Math.pow(1 + et.taux / 2, 1 / 6) - 1)) {
+          e.push(`Scénario « ${s.id} », prêt assumé : le paiement ne couvre pas les intérêts.`);
+        }
+        if (ech === null || ech < 1) e.push(`Scénario « ${s.id} », prêt assumé : échéance manquante ou mal formée (attendu : AAAA-MM-JJ, après la clôture).`);
+        else if (ech <= 120 && !nombre(et.taux_renouvellement) && !refis.some((x) => x.mois <= ech)) {
+          e.push(`Scénario « ${s.id} » : préciser « taux_renouvellement » ou un refinancement à l’échéance du prêt assumé (mois ${ech}).`);
+        }
+      }
       if (et.type === 'refinancement' && nombre(et.mois) && et.mois <= 120 && et.mois > horizonMois) {
         e.push(`Scénario « ${s.id} » : le refinancement du mois ${et.mois} survient après l’horizon de détention (${horizonMois} mois).`);
       }
@@ -128,6 +143,14 @@ export function valider(a, r) {
 }
 
 // Déballe l'analyse, fusionne les règles et valide. Lève une erreur lisible si l'analyse est invalide.
+// Nombre de mois entre deux dates AAAA-MM-JJ (0 si même mois). null si une date est mal formée.
+export function moisEntre(debut, fin) {
+  const d = /^(\d{4})-(\d{2})-\d{2}$/.exec(debut ?? '');
+  const f = /^(\d{4})-(\d{2})-\d{2}$/.exec(fin ?? '');
+  if (!d || !f) return null;
+  return (Number(f[1]) * 12 + Number(f[2])) - (Number(d[1]) * 12 + Number(d[2]));
+}
+
 export const APPROCHES = ['gre_a_gre', 'rachat_bail', 'reprise_renovation', 'aucun'];
 
 // Complète les hypothèses absentes à partir des règles. Retourne la liste des défauts utilisés et des erreurs bloquantes.
