@@ -87,6 +87,8 @@ Chaque palier est ensuite passé dans le moteur complet : mise de fonds, RCD au 
 3. Travaux majeurs : soustraits du prix dollar pour dollar, et placés dans les flux à leur mois.
 4. Taux d'intérêt : à chaque palier, prêt possible, mise de fonds, RCD au taux réel, et effet de levier (TGA d'acquisition comparé à la constante hypothécaire au taux réel).
 
+**Les taux ne déplacent pas les trois prix.** La règle des écarts ne contient aucun taux d'intérêt : une hausse de taux laisse les trois paliers inchangés. Les taux agissent à côté, de deux façons. Chaque palier indique s'il respecte les repères qui en dépendent (RCD réel d'au moins 1,00, TRI visé). Et le rapport affiche, à côté du prix cible, le prix obtenu par calcul à rebours du TRI visé aux taux du jour; quand ce prix est plus bas que le prix cible, le rapport le dit en clair et Claude doit recommander le plus bas des deux. La règle d'Éric n'est pas modifiée.
+
 **Échelle de prix.** Elle n'est plus ancrée sur le prix demandé. Elle va de 10 % au-dessus du plafond à 10 % sous l'offre d'ouverture, en neuf paliers égaux, auxquels s'ajoutent les trois prix de la règle et, s'ils existent, le prix demandé et le prix visé. Chaque ligne porte son rendement sur coût, son écart en points de base et un verdict : « trop cher » sous l'écart du plafond, « limite » entre le plafond et la cible, « défendable » à partir de la cible.
 
 **Sensibilité du prix cible** à quatre chocs : +100 $ par porte de dépenses d'énergie; −25 $ par mois sur le loyer de marché; +2 000 $ par logement visé de coût de repositionnement; +25 points de base sur le TGA de sortie.
@@ -99,11 +101,13 @@ Lignes : TGA de 3,50 % à 5,50 % par palier de 0,25 %. Colonnes : RNN en place, 
 
 **Capture.** Éric exprime la même cible de deux façons (87,5 % du marché, ou 50 % de l'écart). L'outil accepte `hypotheses.capture_cible` (pourcentage du marché) ou `hypotheses.capture_ecart` (pourcentage de l'écart), jamais les deux, et affiche toujours les deux.
 
-**RNN.** Convention la plus récente (« méthode Equinox », 10 et 22 septembre) : le fonds de remplacement fait partie des dépenses, et le même chiffre sert à la valeur et au prêt. Le rapport affiche en information le RNN avant fonds de remplacement, convention du 1er septembre.
+**RNN.** Convention la plus récente (« méthode Equinox », 10 et 22 septembre) : le fonds de remplacement fait partie des dépenses, et le même chiffre sert à la valeur et au prêt. Une règle (`valeur.fonds_remplacement_dans_rnn`, vraie par défaut) permet de revenir à la convention du 1er septembre, où le fonds est exclu de la valeur et déduit seulement au test du prêt. Le rapport affiche toujours les deux chiffres, étiquetés.
+
+**Plancher du loyer marchand.** La règle du 14 septembre est conservée : le loyer marchand d'une unité ne descend jamais sous son loyer en place. Les fichiers Granby et Candiac prennent un loyer de marché uniforme; l'écart attendu est petit (potentiel de 1 506 204 $ contre 1 504 800 $ sur les 96 logements).
 
 ### 4. TGA par marché et TGA de sortie
 
-`immeuble.marche` vaut `montreal` ou `secondaire`. Les règles proposent pour chacun un TGA d'évaluation et un TGA de sortie : 4,50 % et 4,50 % pour Montréal et couronnes (Equinox, septembre 2026); 4,75 % et 5,25 % pour un marché secondaire (classeur Granby). `hypotheses.tga_evaluation` et `hypotheses.tga_sortie` les remplacent quand ils sont donnés. Le TGA de sortie sert au prix résiduel et au prix de vente à l'horizon. Les repères de la version 1 (4,50 % optimisé, 4,25 % semi-optimisé) restent des consignes de jugement pour Claude.
+`immeuble.marche` vaut `montreal` ou `secondaire`. Les règles proposent pour chacun un TGA d'évaluation et un TGA de sortie : 4,50 % et 4,50 % pour Montréal et couronnes (Equinox, septembre 2026); 4,75 % et 5,25 % pour un marché secondaire (classeur Granby). `hypotheses.tga_evaluation` et `hypotheses.tga_sortie` les remplacent quand ils sont donnés. La source de la règle « secondaire » précise que ces deux taux ont été calibrés le 1er septembre sur un RNN sans fonds de remplacement, et qu'ils sont à valider par comparables. Le TGA de sortie sert au prix résiduel et au prix de vente à l'horizon. Les repères de la version 1 (4,50 % optimisé, 4,25 % semi-optimisé) restent des consignes de jugement pour Claude.
 
 ### 5. Financement
 
@@ -123,6 +127,8 @@ Lignes : TGA de 3,50 % à 5,50 % par palier de 0,25 %. Colonnes : RNN en place, 
 - Un refinancement placé avant l'échéance lève un signal élevé : pénalité de remboursement anticipé à chiffrer. Un champ `penalite` facultatif l'ajoute aux frais du refinancement.
 - Quand un scénario contient un prêt assumé, Claude ajoute toujours un scénario jumeau avec prêt neuf, pour chiffrer ce que vaut le taux du vendeur.
 
+**Dette totale à la clôture.** Un prêt assumé, une balance de vente et un 2e rang à montant fixe échappent aux plafonds RCD et RPV, qui ne visent qu'un prêt dimensionné par programme. Chaque scénario affiche donc le RCD et le RPV combinés à la clôture, toutes dettes comprises, sur le RNN en place. Sous 1,10 de RCD combiné, signal élevé : c'est la « zone critique » du plan de match.
+
 **Prêt à montant fixe.** Une étape `pret` sans programme accepte `montant` au lieu de `rpv_prix` (2e rang, prêt privé).
 
 **Besoin de capital.** `acquisition.equite_disponible`, facultatif. Si l'équité totale plus la réserve suggérée le dépasse, signal élevé `manque_a_financer` avec le montant.
@@ -140,10 +146,14 @@ Lignes : TGA de 3,50 % à 5,50 % par palier de 0,25 %. Colonnes : RNN en place, 
 | `reprise_renovation` | 8 000 $ d'indemnité et 12 000 $ de rénovation par logement repris. | Chaque logement repris est vide deux mois à compter de son échéance (ou réparti sur l'horizon si elle est inconnue). | Les logements repris passent au plein loyer de marché, en commençant par les plus bas; les autres ne bougent pas. Le nombre repris est le nombre de logements visés multiplié par la capture de l'écart. |
 | `aucun` | Aucun. | Aucun. | Loyers en place, indexés. |
 
+- **Cible et délai par défaut**, quand Éric ne les donne pas : 50 % de l'écart sur 24 mois pour le gré à gré (plan de match du 10 septembre); 90 % de l'écart sur 18 mois pour les rachats de bail et la reprise (standard du 11 août et dossier Saint-Zotique). Le rapport écrit en tête quelle cible par défaut a servi.
 - **Logements visés** : loués sous 95 % du loyer de marché (seuil réglable).
 - **Taux d'acceptation** (`taux_acceptation`, 1 par défaut) : part de la hausse visée réellement obtenue; le coût suit. Le rapport montre toujours un tableau à 70 %, 85 % et 100 % : RNN stabilisé, prix cible, RCD réel, TRI.
 - Les thermopompes sont décaissées au mois 0, sauf indication.
 - Le gré à gré lève un signal permanent : gabarit d'entente à faire valider par un avocat en droit du logement avant la première approche.
+
+- **Un seul endroit par coût.** Les thermopompes, les compensations, les indemnités et les rénovations de reprise appartiennent au programme de repositionnement. `acquisition.travaux` ne contient que les travaux majeurs de l'immeuble (toiture, fenêtres, balcons). Rien n'est soustrait du prix deux fois.
+- **Les signaux suivent l'approche.** L'absence d'échéances de baux reste un signal critique pour les rachats de bail et la reprise, où le calendrier en dépend. En gré à gré, elle devient un signal moyen, et le risque porté en tête est le taux d'acceptation; l'ancienneté des locataires reste signalée dans tous les cas.
 
 Tous ces montants sont des valeurs par défaut des règles, modifiables par dossier.
 
@@ -157,7 +167,7 @@ Repère : 35 % du revenu brut effectif (fichier courtier). Si le ratio stabilis�
 
 ### 9. Livrables
 
-**Cahier pour le courtier** (`cahier-courtier.html`, un seul fichier, imprimable) : la demande, les hypothèses avec leurs sources, trois photos côte à côte (tel quel; à la cible, l'année du refinancement; plein marché à l'an 7 au plancher du prêteur), le prêt indicatif par programme avec son RCD réel, la dette assumée s'il y en a une, et les questions à faire confirmer. Les questions viennent des signaux du moteur et de `commentaire.questions_courtier`. Aucun prix cible, palier ni argument de négociation n'y figure. Choix de Claude : une page imprimable plutôt qu'un classeur Excel, pour rester sans dépendance; Claude peut produire un classeur sur demande.
+**Cahier pour le courtier** (`cahier-courtier.html`, un seul fichier, imprimable) : la demande, les hypothèses avec leurs sources, le prix d'acquisition retenu, trois photos côte à côte (tel quel; à la cible, l'année du refinancement; plein marché à la fin du terme qui suit le refinancement, au plancher du prêteur), le prêt indicatif par programme avec son RCD réel, la dette assumée s'il y en a une, et les questions à faire confirmer. Les questions viennent des signaux du moteur, reformulés pour un lecteur externe, et de `commentaire.questions_courtier`. Le prix d'acquisition retenu y figure, sans quoi le courtier ne peut rien dimensionner; l'offre d'ouverture, le plafond, l'échelle de prix et les arguments de négociation n'y figurent jamais, et un test le vérifie. Choix de Claude : une page imprimable plutôt qu'un classeur Excel, pour rester sans dépendance; Claude peut produire un classeur sur demande.
 
 **Grille « sujet, qui tranche, enjeu ».** Les points d'attention gagnent un champ `qui_tranche` (courtier hypothécaire, fiscaliste, avocat, vendeur, Progim). Les signaux du moteur en portent un par défaut. La section du rapport devient un tableau à trois colonnes, classé par gravité.
 
@@ -168,17 +178,20 @@ Repère : 35 % du revenu brut effectif (fichier courtier). Si le ratio stabilis�
 ### 10. Non-régression
 
 - Tous les tests de la version 1 passent, adaptés là où une convention change, chaque changement étant justifié dans le message de commit.
-- Rapprochement hors dépôt, à refaire en fin de travaux : Granby et Candiac (chiffres ci-dessus) et prix du classeur Granby seul (10 339 461 $, 11 115 718 $ et 11 548 630 $ avec le coût de repositionnement de 140 000 $ du classeur, à reproduire d'abord tel quel, puis avec le décompte corrigé de 54 logements).
+- **Fichiers de la version 1.** `analyse.json` passe à la version 2. Un fichier de version 1 est refusé avec un message qui renvoie à un outil de migration. La migration fixe l'approche à `rachat_bail` (comportement de la version 1) et épingle dans le dossier les règles sous lesquelles il a été calculé (taux de test, indexation), pour qu'aucun résultat ne change en silence.
+- Rapprochement hors dépôt, à refaire en fin de travaux. Granby et Candiac : chiffres ci-dessus. Prix du classeur Granby seul (10 339 461 $, 11 115 718 $ et 11 548 630 $) : à reproduire avec le fonds de remplacement hors du RNN, le TGA de sortie de 5,25 % et le coût de repositionnement de 140 000 $ du classeur; tolérance de 0,5 %, l'écart restant venant du plancher du loyer marchand. Puis avec le décompte corrigé de 54 logements, et enfin avec la convention par défaut (fonds inclus), qui abaisse le prix cible d'environ 203 000 $ (13 680 $ ÷ 6,75 %). Beaubien : à refaire avec ses règles épinglées.
 - Les défauts mineurs reportés de la version 1 sont corrigés au passage quand ils touchent un fichier modifié.
 
 ## Choix de Claude à valider
 
+0. **Les taux d'intérêt ne déplacent pas les trois prix**; ils les qualifient (repères respectés ou non) et donnent un prix de contrôle par le TRI. C'est le seul choix qui revient vraiment à Éric, puisqu'il a nommé les taux parmi ses quatre déterminants du prix.
 1. Les frais d'acquisition restent hors de la règle des paliers.
 2. Le prêt vivable est affiché partout, mais ne limite le prêt que si l'étape le demande.
 3. Le gré à gré est l'approche par défaut.
 4. Le cahier pour le courtier est une page imprimable, pas un classeur.
 5. Le taux d'acceptation réduit la hausse et le coût en proportion, sans choisir quels locataires refusent.
 6. Indexation par défaut : 2,5 %, 3 % et 3 %.
+7. Cible par défaut : 50 % de l'écart sur 24 mois en gré à gré, 90 % sur 18 mois autrement.
 
 ## Laissé au constructeur
 
