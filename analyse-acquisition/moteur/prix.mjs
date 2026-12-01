@@ -11,7 +11,8 @@ export function prixResiduel(rnnStabilise, tgaSortie, ecart, couts) {
 
 // Verdict d'un prix d'après son écart de rendement, en points de base.
 export function verdictPrix(ecartPdb, ecarts) {
-  const e = Math.round(ecartPdb * 1e6) / 1e6;
+  // Arrondi au centième de point de base : le prix d'un palier est arrondi au dollar, ce qui déplace son écart d'une fraction infime.
+  const e = Math.round(ecartPdb * 100) / 100;
   if (e >= ecarts.cible) return 'défendable';
   if (e >= ecarts.plafond) return 'limite';
   return 'trop cher';

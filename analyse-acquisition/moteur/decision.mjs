@@ -81,12 +81,14 @@ const QUI_TRANCHE = {
   portage_negatif: '2L Capital', valeur_creee_negative: '2L Capital', regle_24_mois: 'Courtier hypothécaire et SCHL',
   anciennete_manquante: 'Vendeur, puis avocat en droit du logement', evaluation_manquante: 'Vendeur', prix_au_dessus_evaluation: 'Municipalité',
   depense_manquante: 'Vendeur', contrainte_rcd: '2L Capital', unites_vacantes: 'Progim', regles_perimees: 'Courtier hypothécaire',
+  refinancement_avant_capture: 'Courtier hypothécaire', prix_sous_valeur_en_place: '2L Capital',
   prix_residuel_negatif: '2L Capital', dette_cloture_tendue: 'Courtier hypothécaire', remboursement_anticipe: 'Prêteur en place',
   manque_a_financer: '2L Capital', prix_controle_plus_bas: '2L Capital', ratio_depenses_sous_plancher: 'Souscripteur SCHL, par le courtier',
   entente_a_valider: 'Avocat en droit du logement', acceptation_incertaine: 'Progim',
 };
 
-export function signaux({ sim, lignesStress, rev, prix, ecartRegle24, paliers, prixControle }, a, r, reglesDefaut) {
+export function signaux({ sim, lignesStress, rev, prix, ecartRegle24, paliers, prixControle, valeurEnPlace = null }, a, r, reglesDefaut) {
+  const cibleValeur = paliers ? paliers.find((p) => p.code === 'cible') : null;
   const s = [];
   const ajouter = (code, gravite, message, action, valeur = null, unite = null) => s.push({ code, gravite, message, action, valeur, unite, qui_tranche: QUI_TRANCHE[code] ?? '2L Capital' });
   const approche = a.repositionnement.approche;
@@ -189,6 +191,17 @@ export function signaux({ sim, lignesStress, rev, prix, ecartRegle24, paliers, p
     ajouter('remboursement_anticipe', 'eleve',
       'Le refinancement survient avant l’échéance du prêt assumé : une pénalité de remboursement anticipé est à prévoir.',
       'Faire chiffrer la pénalité par le prêteur en place, ou placer le refinancement à l’échéance.');
+  }
+  const refiTot = sim.refinancement && approche !== 'aucun' && sim.refinancement.mois < (a.hypotheses.horizon_capture_mois ?? 0);
+  if (refiTot) {
+    ajouter('refinancement_avant_capture', 'moyen',
+      'Le refinancement survient avant que la cible de loyers soit atteinte : le prêt est calculé sur des loyers encore partiels.',
+      'Repousser le refinancement à la fin de la capture, ou accepter un prêt plus petit; à discuter avec le courtier.', sim.refinancement.mois, 'nombre');
+  }
+  if (cibleValeur && cibleValeur.prix > 0 && valeurEnPlace !== null && cibleValeur.prix < valeurEnPlace) {
+    ajouter('prix_sous_valeur_en_place', 'moyen',
+      'Le prix cible de la règle des écarts est inférieur à la valeur de l’immeuble tel quel : le potentiel ne suffit pas à l’écart exigé, et le vendeur a peu de raisons d’accepter ce prix.',
+      'Revoir la cible de loyers ou l’écart exigé, ou accepter que ce dossier ne passe pas à vos conditions.', cibleValeur.prix - valeurEnPlace, 'argent');
   }
   const disponible = a.acquisition.equite_disponible ?? null;
   const besoin = sim.equite.equite_totale + Math.max(0, sim.equite.reserve_suggeree);

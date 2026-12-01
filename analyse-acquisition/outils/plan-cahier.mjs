@@ -70,9 +70,12 @@ export function planCahier(analyse, resultats, reglesDefaut) {
   const tga = a.hypotheses.tga_evaluation;
   const prets = Object.entries(r.financement.programmes).map(([code, prog]) => ({
     code, nom: prog.nom, rcd_min: prog.rcd_min, rpv: prog.rpv, amortissement_ans: prog.amortissement_ans, taux_test: prog.taux_test, taux_reel: prog.taux_reel,
-    par_photo: photos.map((ph) => {
-      const c = capaciteEmprunt({ rne: ph.rnn, valeur: (ph.rnn + (fondsInclus ? 0 : fonds)) / tga, programme: prog, rcd_vivable: r.reperes.rcd_reel_vivable });
-      return { pret: c.pret_brut, contrainte: c.contrainte, rcd_reel: c.rcd_reel, pret_vivable: c.pret_vivable, valeur: (ph.rnn + (fondsInclus ? 0 : fonds)) / tga };
+    par_photo: photos.map((ph, i) => {
+      // À l'achat (photo « tel quel »), le prêteur retient le moindre du prix et de la valeur.
+      const economique = (ph.rnn + (fondsInclus ? 0 : fonds)) / tga;
+      const valeur = i === 0 ? Math.min(resultats.prix_analyse, economique) : economique;
+      const c = capaciteEmprunt({ rne: ph.rnn, valeur, programme: prog, rcd_vivable: r.reperes.rcd_reel_vivable });
+      return { pret: c.pret_brut, contrainte: c.contrainte, rcd_reel: c.rcd_reel, pret_vivable: c.pret_vivable, valeur };
     }),
   }));
   const etapeAssume = (a.scenarios.find((s) => s.base === true).etapes ?? []).find((e) => e.type === 'pret_assume');

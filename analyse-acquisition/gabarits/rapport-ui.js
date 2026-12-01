@@ -267,12 +267,12 @@
     titre(s, 'Indicateurs clés', `Scénario de base : ${b.nom}.`);
     const k = (etiquette, valeur, repere, alerte) => el('div', { class: 'kpi' + (alerte ? ' alerte' : '') }, [
       el('div', { class: 'etiquette', text: etiquette }), el('div', { class: 'valeur', text: valeur }), el('div', { class: 'repere', text: repere || '' })]);
-    const tga = val(analyse.hypotheses.tga_evaluation);
+    const tga = res.hypotheses.tga_evaluation;
     s.append(el('div', { class: 'kpis' }, [
       k('TGA d’acquisition', F.pourcent(res.indicateurs.tga_acquisition), 'Indicateur du prix payé · TGA d’évaluation ' + F.pourcent(tga)),
       k('Prix par porte', F.argent(res.indicateurs.prix_par_porte), 'MRB ' + F.fois(res.indicateurs.mrb)),
       k('RNN en place', F.argent(res.niveaux[0].rne), 'Normalisé aux barèmes 2L'),
-      k('RNN stabilisé', F.argent(b.stabilise.rne), `Rythme annuel du mois ${b.stabilise.mois}, indexation comprise`),
+      k(b.refinancement ? 'RNN au refinancement' : 'RNN au mois 12', F.argent(b.stabilise.rne), `Rythme annuel du mois ${b.stabilise.mois}, indexation comprise`),
       k('RCD stabilisé', b.stabilise.sans_dette ? 'Sans dette' : F.ratio(b.stabilise.rcd), 'Sous 1,00 : la dette n’est pas couverte', !b.stabilise.sans_dette && b.stabilise.rcd < 1),
       k('Mise de fonds', F.argent(b.equite.mise_de_fonds), 'Équité totale ' + F.argent(b.equite.equite_totale)),
       k('Argent qui reste', F.argent(b.equite.argent_qui_reste), 'Encaisse libérée ' + F.argent(b.equite.encaisse_liberee)),
@@ -280,7 +280,7 @@
       k(`TRI sur ${b.rendement.horizon_ans} ans`, F.pourcent(b.rendement.tri, 1), 'Avant impôt'),
       k('Multiple sur l’équité', F.fois(b.rendement.multiple), 'Profit ' + F.argent(b.rendement.profit)),
       k('Flux par porte', F.argent(b.stabilise.flux_par_porte_mois), 'Par mois, stabilisé', b.stabilise.flux_par_porte_mois < 0),
-      k('Réserve suggérée', F.argent(Math.max(b.equite.reserve_suggeree, 0)), 'Portage transitoire majoré de 30 %'),
+      k('Réserve de portage', F.argent(Math.max(b.equite.reserve_suggeree, 0)), `Flux négatifs avant refinancement, majorés de 30 %. Réserve de stress : ${F.argent(b.reserve_stress)}`),
     ]));
   }
 
@@ -367,7 +367,7 @@
     const s = vider($('prix'));
     const P = res.prix, H = res.hypotheses, R = res.repositionnement, b = baseDe(res);
     const h = b.rendement.horizon_ans;
-    titre(s, 'Comment on arrive au prix', 'Prix = RNN stabilisé ÷ (TGA de sortie + écart exigé) − repositionnement − travaux majeurs. Chaque étape se conteste.');
+    titre(s, 'Comment on arrive au prix', 'Prix = RNN à la cible ÷ (TGA de sortie + écart exigé) − repositionnement − travaux majeurs. Le RNN à la cible est en dollars d’aujourd’hui. Chaque étape se conteste.');
     const marches = { montreal: 'Montréal et couronnes', secondaire: 'Marché secondaire' };
     const constante = b.stabilise.pret_brut > 0 ? (b.stabilise.service_annuel - b.stabilise.service_autres) / b.stabilise.pret_brut : null;
     const cible = P.paliers.find((x) => x.code === 'cible');
@@ -375,7 +375,7 @@
       ['1. Emplacement', `${marches[res.immeuble.marche] || res.immeuble.marche} · TGA d’évaluation ${F.pourcent(H.tga_evaluation)} · TGA de sortie ${F.pourcent(H.tga_sortie)}`,
         `Valeur en place : ${F.argent(P.rnn_en_place / H.tga_evaluation)}`],
       ['2. Potentiel d’optimisation', `${NOMS_APPROCHES[R.approche]} · cible de ${F.pourcent(H.capture_ecart, 0)} de l’écart, soit ${F.pourcent(H.capture_cible, 1)} du marché, en ${H.horizon_capture_mois} mois · acceptation ${F.pourcent(R.taux_acceptation, 0)}`,
-        `RNN de ${F.argent(P.rnn_en_place)} à ${F.argent(P.rnn_stabilise)} · programme : ${F.argent(P.cout_repositionnement)}`],
+        `RNN de ${F.argent(P.rnn_en_place)} à ${F.argent(P.rnn_stabilise)} à la cible, en dollars d’aujourd’hui · programme : ${F.argent(P.cout_repositionnement)}`],
       ['3. Travaux majeurs', P.travaux > 0 ? 'Retirés du prix dollar pour dollar' : 'Aucuns travaux majeurs inscrits', F.argent(P.travaux)],
       ['4. Taux d’intérêt', `Ils ne déplacent pas les trois prix; ils les qualifient. Coût annuel de la dette : ${constante === null ? 'n. d.' : F.pourcent(constante)}`,
         `TGA d’acquisition au prix cible : ${F.pourcent(cible.tga_acquisition)}${constante !== null && cible.tga_acquisition !== null ? (cible.tga_acquisition >= constante ? ' (levier positif)' : ' (levier négatif)') : ''}`],
@@ -394,7 +394,7 @@
       tableau(['Si…', 'Prix cible', 'Écart'], P.sensibilite.map((x) => [x.etiquette, F.argent(x.prix_cible), argentNeg(x.ecart)]), { texte: [0] })]));
     if (res.test_acceptation) {
       s.append(el('div', { class: 'sous-section' }, [el('h3', { text: 'Et si tous les locataires n’acceptent pas?' }),
-        tableau(['Acceptation', 'RNN stabilisé', 'Coût du programme', 'Prix cible', 'RCD réel au prix analysé', `TRI ${h} ans au prix analysé`],
+        tableau(['Acceptation', 'RNN à la cible', 'Coût du programme', 'Prix cible', 'RCD réel au prix analysé', `TRI ${h} ans au prix analysé`],
           res.test_acceptation.map((x) => [F.pourcent(x.taux, 0), F.argent(x.rnn_stabilise), F.argent(x.cout_programme), F.argent(x.prix_cible),
             { texte: F.ratio(x.rcd_reel), classe: x.rcd_reel < 1 ? 'ko' : '' }, F.pourcent(x.tri, 1)]))]));
     }
@@ -497,7 +497,7 @@
     ]));
     const r = b.rendement;
     s.append(el('details', {}, [el('summary', { text: `Sortie à l’an ${r.horizon_ans} et sources du rendement` }), tableau(['Poste', 'Montant', 'Nature'], [
-      ['Prix de vente (RNE ÷ TGA d’évaluation)', F.argent(r.prix_vente), ''], ['Frais de vente', argentNeg(-r.frais_vente), ''], ['Solde de la dette', argentNeg(-r.solde_dette), ''],
+      [`Prix de vente (RNN ÷ TGA de sortie de ${F.pourcent(res.hypotheses.tga_sortie)})`, F.argent(r.prix_vente), ''], ['Frais de vente', argentNeg(-r.frais_vente), ''], ['Solde de la dette', argentNeg(-r.solde_dette), ''],
       { classe: 'total', cellules: ['Produit net de la vente', argentNeg(r.produit_net), ''] },
       ['Flux d’exploitation encaissés', argentNeg(r.sources.flux_encaisses), 'Réalisé au fil des ans'],
       ['Capital remboursé aux prêteurs', argentNeg(r.sources.capital_rembourse), 'Réalisé à la vente'],
@@ -592,7 +592,9 @@
     ajouter('Prix demandé', a.acquisition.prix_demande, F.argent);
     ajouter('Prix visé', a.acquisition.prix_vise, F.argent);
     ajouter('Évaluation municipale', a.immeuble.evaluation_municipale, F.argent);
-    ajouter('TGA d’évaluation', a.hypotheses.tga_evaluation, (v) => F.pourcent(v));
+    const tgaBrut = a.hypotheses.tga_evaluation;
+    if (val(tgaBrut) !== null && val(tgaBrut) !== undefined) ajouter('TGA d’évaluation', tgaBrut, (v) => F.pourcent(v));
+    else lignes.push(['TGA d’évaluation', F.pourcent(res.hypotheses.tga_evaluation), 'Défaut du marché, à confirmer', 'Hypothèse']);
     const HY = res.hypotheses;
     lignes.push(['TGA de sortie', F.pourcent(HY.tga_sortie), '', '']);
     lignes.push(['Cible de loyers', `${F.pourcent(HY.capture_ecart, 0)} de l’écart, soit ${F.pourcent(HY.capture_cible, 1)} du marché`, '', '']);

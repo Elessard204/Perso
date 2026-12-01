@@ -137,7 +137,7 @@ export function analyser(analyse, reglesDefaut) {
     id_scenario_base: scenarioBase.id,
     echelle_prix: echellePrix(prixDeLEchelle(paliers, a, r), contexte, calculerAuPrix),
     reperes: listeReperes,
-    signaux: signaux({ sim: base.sim, lignesStress: base.lignesStress, rev, prix: prixAnalyse, ecartRegle24, paliers, prixControle: repereTri }, a, r, reglesDefaut),
+    signaux: signaux({ sim: base.sim, lignesStress: base.lignesStress, rev, prix: prixAnalyse, ecartRegle24, paliers, prixControle: repereTri, valeurEnPlace: niveaux[0].valeur }, a, r, reglesDefaut),
     garde_fou: {
       favorable_interdit: rcdSousUn,
       raison: rcdSousUn ? 'Le RCD réel après refinancement du scénario de base est sous 1,00 au prix analysé : aucune recommandation favorable à ce prix.' : null,

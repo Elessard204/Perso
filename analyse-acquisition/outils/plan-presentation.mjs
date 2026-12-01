@@ -97,7 +97,7 @@ function planAssocies(analyse, res) {
     tableau(['Palier', 'Écart exigé', 'Prix', 'Par porte', 'Mise de fonds', 'RCD réel', `TRI ${h} ans`, 'RCD et TRI tenus'],
       px.paliers.map((x) => [x.etiquette, `${x.ecart_pdb} pdb`, argent(x.prix), argent(x.par_porte), argent(x.financier?.mise_de_fonds ?? null),
         ratio(x.financier?.rcd_reel ?? null), pourcent(x.financier?.tri ?? null, 1), `${oui(x.reperes_respectes.rcd)} / ${oui(x.reperes_respectes.tri)}`])),
-    kpi([['RNN stabilisé', argent(px.rnn_stabilise)], ['TGA de sortie', pourcent(px.tga_sortie)],
+    kpi([['RNN à la cible', argent(px.rnn_stabilise)], ['TGA de sortie', pourcent(px.tga_sortie)],
       ['Repositionnement et travaux', argent(px.cout_repositionnement + px.travaux)],
       [`Prix de contrôle (TRI de ${pourcent(px.tri_vise, 0)})`, px.prix_controle_sans_limite ? 'Au-delà du plafond' : argent(px.prix_controle_tri)]]),
     texte('La règle des écarts ne contient aucun taux d’intérêt : les taux qualifient les trois prix sans les déplacer. Retenir le plus bas du prix cible et du prix de contrôle.'),
@@ -116,7 +116,7 @@ function planAssocies(analyse, res) {
   d.push(diapo('Repères aux taux du jour', [
     tableau(['Repère', 'Prix maximum', 'Au prix analysé'], res.reperes.map((x) => [x.etiquette,
       x.prix_max === null ? 'Aucun dans l’intervalle' : x.sans_limite ? 'Respecté partout' : argent(x.prix_max), x.respecte_au_prix_analyse ? 'Respecté' : 'Non respecté'])),
-    res.test_acceptation ? tableau(['Acceptation des locataires', 'RNN stabilisé', 'Prix cible', 'RCD réel', `TRI ${h} ans`],
+    res.test_acceptation ? tableau(['Acceptation des locataires', 'RNN à la cible', 'Prix cible', 'RCD réel', `TRI ${h} ans`],
       res.test_acceptation.map((x) => [pourcent(x.taux, 0), argent(x.rnn_stabilise), argent(x.prix_cible), ratio(x.rcd_reel), pourcent(x.tri, 1)])) : null,
   ]));
   const p = res.projet;

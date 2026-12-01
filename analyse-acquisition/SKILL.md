@@ -44,7 +44,7 @@ Lis d'abord les documents de `sources/`. Pose ensuite ces dix questions en un se
 | 9 | Taux du jour confirmés par le courtier? | Taux de test, taux réel, programme visé. |
 | 10 | Livrables voulus | Rapport, présentation aux associés, présentation aux partenaires, cahier pour le courtier. |
 
-Si Éric répond « vas-y avec les défauts », n'insiste pas : le moteur prend le prix qu'il propose, les ententes de gré à gré (50 % de l'écart en 24 mois), le marché de Montréal et les règles par défaut. Monte un prêt neuf assuré comme scénario de base, produis le rapport seul, et inscris dans `demarrage.defauts_utilises` ce que tu as choisi à sa place. Le rapport l'affiche en tête.
+Si Éric répond « vas-y avec les défauts », n'insiste pas : le moteur prend le prix qu'il propose, les ententes de gré à gré (50 % de l'écart en 24 mois), le marché de Montréal et les règles par défaut. Monte un prêt neuf assuré comme scénario de base, produis le rapport seul, et inscris dans `demarrage.defauts_utilises` (une liste de courtes phrases) les choix que tu as faits à sa place. N'y répète pas les valeurs que le moteur comble lui-même : il les liste dans `defauts`. Le rapport affiche les deux en tête.
 
 ### 1. Extraire et contrôler
 
@@ -59,11 +59,13 @@ Monte `analyse.json` (toujours `"version": 2`) en partant de `demo/Immeuble Dém
 | Champ | Règle |
 |---|---|
 | `immeuble.marche` | `montreal` ou `secondaire`. Fixe le TGA d'évaluation et le TGA de sortie proposés. |
-| `immeuble.bareme_mutation` | `montreal_2026`, `palier_3` ou `provincial`. Hors Montréal, vérifie le barème de la municipalité; au besoin, ajoute-le sous `regles.mutation.<nom>` et dis à Éric que c'est à valider. |
-| `acquisition.date_cloture` | Obligatoire, `AAAA-MM-JJ`. Le mois 1 est le mois de la clôture. |
+| `immeuble.bareme_mutation` | `montreal_2026`, `palier_3` ou `provincial`. Hors Montréal, prends `provincial` par défaut et dis à Éric que le barème de la municipalité est à valider; si tu le connais, ajoute-le sous `regles.mutation.<nom>`. |
+| `acquisition.date_cloture` | Obligatoire, `AAAA-MM-JJ`. Les mois se comptent depuis la clôture : un événement « au mois N » survient N mois après. Clôture le 1er mars 2027 et échéance le 1er septembre 2028 : mois 18. En cas de doute, le message d'erreur du moteur donne le mois attendu. |
 | `acquisition.prix_demande`, `prix_vise` | Facultatifs tous les deux. Sans eux, l'analyse se fait au prix cible proposé. |
 | `acquisition.equite_disponible` | Facultatif. Le moteur signale le manque à financer. |
-| `acquisition.travaux` | Travaux majeurs de l'immeuble seulement (toiture, fenêtres, balcons) : `{ nom, montant, mois }`. Jamais les thermopompes ni les rénovations de logements repris, qui appartiennent au repositionnement. |
+| `acquisition.travaux` | Travaux majeurs de l'immeuble seulement (toiture, fenêtres, balcons) : `{ nom, montant, mois }`. Jamais les thermopompes ni les rénovations de logements repris, qui appartiennent au repositionnement. Date floue (« d'ici deux ans ») : mets le milieu de la fenêtre et dis-le. |
+| `depenses` | Seulement les dépenses réelles déclarées : taxes municipales, taxes scolaires, assurance, énergie, et `autres_reelles`. N'inscris ni entretien, ni conciergerie, ni gestion, ni fonds de remplacement : le moteur applique les barèmes. Vente sans courtier : surcharge `regles.projet.courtage_pct` à 0. |
+| `hypotheses.horizon_detention_ans` | 5 par défaut, 10 au plus. Un refinancement doit tomber dans cet horizon. |
 | `unites[].loyer` | 0 pour une unité vacante. |
 | `unites[].echeance` | Date `AAAA-MM-JJ` tirée d'un document. Inconnue : laisse le champ de côté. N'invente jamais une échéance. |
 | `unites[].occupation_depuis` | Date `AAAA-MM-JJ`. Si seule l'année est connue, mets le 1er janvier et note-le. |
@@ -85,7 +87,7 @@ Contrôles obligatoires. Rapporte-les à Éric dans ta réponse; ne t'arrête po
 
 ### 2. Dresser la liste des données à exiger
 
-Inscris dans `donnees_manquantes` ce qui manque parmi : échéances de tous les baux; ancienneté de chaque locataire; coûts d'énergie réels (factures); justification de tout écart au rôle des loyers (bloquants); évaluation municipale; revenus de stationnement et de buanderie; états financiers historiques; année de construction et historique des composantes; rapport d'inspection; certificat de localisation et test environnemental; financement en place, pénalités et possibilité d'assumation; historique des dossiers au TAL (importants).
+Inscris dans `donnees_manquantes` ce qui manque parmi : échéances de tous les baux; ancienneté de chaque locataire; coûts d'énergie (bloquant s'ils sont absents, important s'ils sont déclarés sans facture); justification de tout écart au rôle des loyers (bloquants); évaluation municipale; revenus de stationnement et de buanderie; états financiers historiques; année de construction et historique des composantes; rapport d'inspection; certificat de localisation et test environnemental; financement en place, pénalités et possibilité d'assumation; historique des dossiers au TAL (importants).
 
 ### 3. Calculer
 
@@ -105,7 +107,7 @@ Lis `resultats.json`, puis remplis le champ `commentaire` de `analyse.json` :
 - `raisons` : trois à cinq phrases, chacune appuyée sur un chiffre du moteur.
 - `conditions_offre` : les conditions à inscrire à l'offre.
 - `negociation` : les arguments de négociation.
-- `points_attention` : les risques tirés des documents et de la visite, que le moteur ne peut pas voir. Chacun a `gravite` (`critique`, `eleve`, `moyen`, `info`), `titre`, `detail`, `action` et `qui_tranche` (courtier hypothécaire, fiscaliste, avocat, vendeur, Progim). Ne répète pas les signaux du moteur.
+- `points_attention` : les risques tirés des documents et de la visite, que le moteur ne peut pas voir. Chacun a `gravite` (`critique`, `eleve`, `moyen`, `info`), `titre`, `detail`, `action` et `qui_tranche` (texte libre : courtier hypothécaire, fiscaliste, avocat, notaire, vendeur, Progim, Industrie Construction). Ne répète pas les signaux du moteur.
 - `questions_courtier` : si un cahier pour le courtier est prévu.
 - `occasion_partenaires` et `risques_partenaires` : si une présentation aux partenaires est prévue. Texte pour l'externe, sans prix demandé ni argument de négociation.
 
@@ -113,7 +115,9 @@ Trois obligations dans ta recommandation :
 
 1. **Le plus bas des deux prix.** Compare le prix cible (`prix.paliers`) au prix de contrôle (`prix.prix_controle_tri`), qui donne le TRI visé aux taux du jour. Recommande le plus bas. Le signal `prix_controle_plus_bas` te prévient.
 2. **Le garde-fou.** Si `garde_fou.favorable_interdit` est vrai, l'immeuble ne paie pas sa dette après refinancement au prix analysé : ta recommandation ne peut pas être favorable à ce prix.
-3. **Prêt maximal contre prêt vivable.** Ne présente jamais le prêt maximal sans son RCD au taux réel. `stabilise.pret_vivable` est le prêt qui laisse un RCD réel de 1,20; dis à Éric l'écart entre les deux.
+3. **Prêt maximal contre prêt vivable.** Ne présente jamais le prêt maximal (`stabilise.pret_brut`) sans son RCD au taux réel (`stabilise.rcd`). `stabilise.pret_vivable` est le prêt qui laisse un RCD réel de 1,20; cite les deux montants côte à côte. Pour chiffrer un montage au prêt vivable, ajoute un scénario dont le refinancement porte `"rcd_reel_vise": 1.20`.
+
+Dans la recommandation, arrondis les prix au millier; les chiffres exacts restent dans les tableaux. Trois « RNN » coexistent, ne les confonds pas : `prix.rnn_en_place` et `prix.rnn_stabilise` sont en dollars d'aujourd'hui (le second à la cible de loyers); `stabilise.rne` est le rythme annuel du mois du refinancement, loyers partiels et indexation compris.
 
 ### 5. Produire les livrables
 
@@ -127,7 +131,7 @@ node outils/presentation.mjs "<dossier>" --type partenaires
 ```
 
 - `rapport.html` : rapport interactif, un seul fichier, lisible hors ligne. À produire à chaque analyse.
-- `cahier-courtier.html` : pour le courtier hypothécaire. Trois photos de l'immeuble, prêt indicatif par programme, questions à confirmer. Il porte le prix d'acquisition retenu, jamais l'ouverture, le plafond ni la négociation.
+- `cahier-courtier.html` : pour le courtier hypothécaire. Trois instantanés financiers de l'immeuble (tel quel, à la cible, plein marché), prêt indicatif par programme, questions à confirmer. Le moteur génère les questions courantes; ajoute dans `commentaire.questions_courtier` celles qui sont propres au dossier. Il porte le prix d'acquisition retenu, jamais l'ouverture, le plafond ni la négociation.
 - `presentation-associes.pptx` : interne, tout le raisonnement.
 - `presentation-partenaires.pptx` : externe. Exige le champ `partenaires`. **Avant un premier envoi à un investisseur, rappelle à Éric de faire valider le texte par son conseiller juridique** (droit des valeurs mobilières).
 
@@ -174,7 +178,7 @@ L'offre d'ouverture exige 200 points de base, le prix cible 150, le plafond 125.
 
 ## Les scénarios de financement
 
-Propose au moins deux scénarios, un seul marqué `"base": true`. Types d'étapes :
+Propose au moins deux scénarios, un seul marqué `"base": true` : celui qu'Éric a nommé, sinon celui que tu recommandes, en disant pourquoi. Types d'étapes :
 
 - `pret` au mois 0 : avec `programme`; ou sans programme, avec `rpv_prix` ou `montant` (2e rang, prêt privé), `taux`, `amortissement_ans` (0 = intérêts seulement), `frais_pct`, `part_travaux_financee`.
 - `pret_assume` au mois 0 : `solde`, `taux`, `paiement_mensuel` (ou `amortissement_restant_mois`), `echeance`, `frais`, `taux_renouvellement`. Il faut un refinancement à l'échéance ou un taux de renouvellement.
@@ -183,7 +187,9 @@ Propose au moins deux scénarios, un seul marqué `"base": true`. Types d'étape
 
 Règles :
 
-- **Hypothèque assumée : toujours un scénario jumeau avec prêt neuf**, pour chiffrer ce que vaut le taux du vendeur.
+- **Hypothèque assumée : toujours un scénario jumeau avec prêt neuf**, pour chiffrer ce que vaut le taux du vendeur. L'échéance s'écrit `AAAA-MM-JJ`.
+- **Prime rechargée.** Un refinancement assuré recharge la prime complète, même sur un prêt déjà assuré : hypothèse prudente, à faire préciser par le courtier.
+- **Refinancement et capture.** Place le refinancement à la fin du délai de capture ou après; plus tôt, le prêt est calculé sur des loyers partiels et le moteur le signale.
 - **Dette à la clôture.** Un prêt assumé, une balance de vente ou un 2e rang échappent aux plafonds des programmes. Le moteur affiche le RCD et le RPV combinés à la clôture et signale la zone critique sous 1,10.
 - **Règle des 24 mois.** Si le refinancement survient moins de 24 mois après l'achat, la SCHL peut retenir le coût d'acquisition plutôt que la valeur économique. Le moteur chiffre l'écart.
 - Tu ne te prononces pas sur l'admissibilité à un programme SCHL : c'est le rôle du courtier.
