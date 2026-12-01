@@ -175,24 +175,21 @@
     a.regles.financement.programmes[programme] = a.regles.financement.programmes[programme] || {};
     a.regles.financement.programmes[programme].taux_reel = taux;
   }
+  // Curseurs : chacun sait lire sa valeur dans une analyse et la traduire en modifications du dossier.
+  let curseurs = [];
+  const hyp = (a, cle, repli) => { const v = val(a.hypotheses[cle]); return v !== null && v !== undefined ? v : repli; };
   // Modifications par rapport à l'analyse d'origine, au format de « calculer.mjs --modifier ».
   function modifications() {
     const m = [];
-    const prixBase = val(analyseBase.acquisition.prix_vise) ?? val(analyseBase.acquisition.prix_demande);
-    const prix = val(analyse.acquisition.prix_vise) ?? val(analyse.acquisition.prix_demande);
-    if (prix !== prixBase) m.push({ chemin: 'acquisition.prix_vise', valeur: prix });
-    for (const cle of ['tga_evaluation', 'capture_cible', 'horizon_capture_mois']) {
-      if (val(analyse.hypotheses[cle]) !== val(analyseBase.hypotheses[cle])) m.push({ chemin: 'hypotheses.' + cle, valeur: val(analyse.hypotheses[cle]) });
+    for (const c of curseurs) {
+      const avant = c.lire(analyseBase), apres = c.lire(analyse);
+      if (JSON.stringify(avant) !== JSON.stringify(apres)) for (const x of c.modifs(apres)) m.push(x);
     }
     const idBase = analyseBase.scenarios.find((s) => s.base === true).id;
     const idActuel = analyse.scenarios.find((s) => s.base === true).id;
     if (idBase !== idActuel) {
       m.push({ chemin: `scenarios[${idBase}].base`, valeur: false });
       m.push({ chemin: `scenarios[${idActuel}].base`, valeur: true });
-    }
-    const prog = programmeDuScenario(analyse);
-    if (prog && tauxReel(analyse, prog) !== tauxReel(analyseBase, prog)) {
-      m.push({ chemin: `regles.financement.programmes.${prog}.taux_reel`, valeur: tauxReel(analyse, prog) });
     }
     return m;
   }
@@ -218,14 +215,25 @@
     const verdict = b.score.verdict;
     const ton = verdict === 'ACHAT FORT' || verdict === 'SOLIDE' ? 'bon' : verdict === 'MARGINAL' ? 'attention' : 'critique';
     const fait = (etiquette, valeur, extra) => el('div', { class: 'fait' }, [el('h3', { text: etiquette }), el('span', { class: 'valeur', text: valeur }), extra || null]);
-    const pc = res.prix_cible;
+    const note = (t) => el('span', { class: 'note', text: t });
+    const P = res.prix;
+    const pal = Object.fromEntries(P.paliers.map((x) => [x.code, x]));
+    const origines = { vise: 'prix visé', demande: 'prix demandé', propose: 'prix cible proposé par l’outil' };
+    const demande = val(analyse.acquisition.prix_demande);
+    s.append(el('div', { class: 'entete-faits', id: 'trois-prix' }, [
+      fait('Offre d’ouverture', F.argent(pal.ouverture.prix), note(`écart de ${pal.ouverture.ecart_pdb} pdb`)),
+      fait('Prix cible à défendre', F.argent(pal.cible.prix), note(`${F.argent(pal.cible.par_porte)} par porte`)),
+      fait('Plafond absolu', F.argent(pal.plafond.prix), note(`écart de ${pal.plafond.ecart_pdb} pdb`)),
+      fait(`Prix de contrôle (TRI de ${F.pourcent(P.tri_vise, 0)})`, P.prix_controle_sans_limite ? 'Au-delà du plafond' : F.argent(P.prix_controle_tri), note('aux taux du jour')),
+    ]));
     s.append(el('div', { class: 'entete-faits' }, [
-      fait('Prix demandé', F.argent(val(analyse.acquisition.prix_demande))),
-      fait('Prix analysé', F.argent(res.prix_analyse), el('span', { class: 'note', text: F.argent(res.indicateurs.prix_par_porte) + ' par porte' })),
-      pc ? fait('Fourchette du prix cible', `${F.argentCourt(pc.fourchette[0])} à ${F.argentCourt(pc.fourchette[1])}`, el('span', { class: 'note', text: 'Prix de retrait : ' + F.argent(pc.retrait) })) : null,
+      fait('Prix analysé', F.argent(res.prix_analyse), note(origines[P.origine_prix_analyse])),
+      demande ? fait('Prix demandé', F.argent(demande)) : fait('Prix demandé', 'Non fourni'),
       fait('Scénario de base', b.nom),
       fait(`Score 2L (sur ${b.score.max_total})`, F.nombre(b.score.total, 1), el('span', { class: 'pastille ' + ton, text: verdict + (b.score.plafonne ? ' (plafonné)' : '') })),
     ]));
+    const defauts = (res.defauts || []).concat(((analyseBase.demarrage || {}).defauts_utilises) || []);
+    if (defauts.length) s.append(el('p', { class: 'note', id: 'defauts', text: 'Valeurs par défaut utilisées, à confirmer : ' + [...new Set(defauts)].join(', ') + '.' }));
   }
 
   function dessinerPourquoi() {
@@ -238,19 +246,19 @@
   }
 
   function dessinerPoints() {
-    const s = vider($('points-attention'));
-    titre(s, 'Points d’attention', 'Classés par gravité. Les signaux chiffrés viennent du moteur de calcul; les autres, de la lecture du dossier.');
+    const s = vider($('conditions'));
+    titre(s, 'Conditions préalables et points de vigilance', 'Classés par gravité. Les signaux chiffrés viennent du moteur de calcul; les autres, de la lecture du dossier.');
     const ordre = { critique: 0, eleve: 1, moyen: 2, info: 3 };
     const unite = (x) => (x.valeur === null || x.valeur === undefined ? '' : x.unite === 'argent' ? F.argent(x.valeur) : x.unite === 'ratio' ? F.ratio(x.valeur)
       : x.unite === 'pourcent' ? F.pourcent(x.valeur, 0) : x.unite === 'unites' ? `${x.valeur} logement(s)` : F.nombre(x.valeur));
-    const dossier = ((analyseBase.commentaire || {}).points_attention || []).map((p) => ({ gravite: p.gravite || 'moyen', titre: p.titre, detail: p.detail, action: p.action }));
-    const moteur = res.signaux.map((x) => ({ gravite: x.gravite, titre: x.message, detail: unite(x), action: x.action }));
+    const dossier = ((analyseBase.commentaire || {}).points_attention || []).map((p) => ({ gravite: p.gravite || 'moyen', titre: p.titre, detail: p.detail, action: p.action, qui: p.qui_tranche || '' }));
+    const moteur = res.signaux.map((x) => ({ gravite: x.gravite, titre: x.message, detail: unite(x), action: x.action, qui: x.qui_tranche }));
     const tous = dossier.concat(moteur).sort((x, y) => (ordre[x.gravite] ?? 2) - (ordre[y.gravite] ?? 2));
-    if (!tous.length) { s.append(el('p', { class: 'note', text: 'Aucun point d’attention relevé.' })); return; }
-    s.append(el('div', { class: 'points' }, tous.map((p) => el('div', { class: 'point' }, [
-      el('div', {}, pastille(p.gravite)),
-      el('div', {}, [el('div', { class: 'titre' }, [p.titre, p.detail ? el('span', { class: 'mesure', text: p.detail }) : null]), p.action ? el('div', { class: 'action', text: p.action }) : null]),
-    ]))));
+    if (!tous.length) { s.append(el('p', { class: 'note', text: 'Aucun point de vigilance relevé.' })); return; }
+    s.append(tableau(['Gravité', 'Sujet', 'Qui tranche', 'Enjeu et action'], tous.map((p) => [
+      { texte: pastille(p.gravite) },
+      { texte: el('span', {}, [el('strong', { text: p.titre }), p.detail ? el('span', { class: 'mesure', text: p.detail }) : null]) },
+      p.qui, p.action || '']), { texte: [1, 2, 3] }));
   }
 
   function dessinerKpi() {
@@ -263,8 +271,8 @@
     s.append(el('div', { class: 'kpis' }, [
       k('TGA d’acquisition', F.pourcent(res.indicateurs.tga_acquisition), 'Indicateur du prix payé · TGA d’évaluation ' + F.pourcent(tga)),
       k('Prix par porte', F.argent(res.indicateurs.prix_par_porte), 'MRB ' + F.fois(res.indicateurs.mrb)),
-      k('RNE en place', F.argent(res.niveaux[0].rne), 'Normalisé aux barèmes 2L'),
-      k('RNE stabilisé', F.argent(b.stabilise.rne), `Rythme annuel du mois ${b.stabilise.mois}, indexation comprise`),
+      k('RNN en place', F.argent(res.niveaux[0].rne), 'Normalisé aux barèmes 2L'),
+      k('RNN stabilisé', F.argent(b.stabilise.rne), `Rythme annuel du mois ${b.stabilise.mois}, indexation comprise`),
       k('RCD stabilisé', b.stabilise.sans_dette ? 'Sans dette' : F.ratio(b.stabilise.rcd), 'Sous 1,00 : la dette n’est pas couverte', !b.stabilise.sans_dette && b.stabilise.rcd < 1),
       k('Mise de fonds', F.argent(b.equite.mise_de_fonds), 'Équité totale ' + F.argent(b.equite.equite_totale)),
       k('Argent qui reste', F.argent(b.equite.argent_qui_reste), 'Encaisse libérée ' + F.argent(b.equite.encaisse_liberee)),
@@ -279,20 +287,44 @@
   function construireCurseurs() {
     const s = vider($('curseurs'));
     titre(s, 'Tester une hypothèse', 'Déplacer un curseur recalcule tout le rapport. Le commentaire, lui, reste celui du scénario de base.');
-    const demande = val(analyseBase.acquisition.prix_demande);
+    const H = resBase.hypotheses;
+    const pal = Object.fromEntries(resBase.prix.paliers.map((x) => [x.code, x.prix]));
+    const demande = val(analyseBase.acquisition.prix_demande) || 0;
+    const ancreBasse = pal.ouverture > 0 ? pal.ouverture : resBase.prix_analyse;
+    const ancreHaute = Math.max(pal.plafond, resBase.prix_analyse, demande);
+    const arr5 = (x) => Math.round(x / 5000) * 5000;
     const prog = programmeDuScenario(analyseBase);
+    const ecartsBase = H.ecarts_pdb;
     const defs = [
-      { id: 'c-prix', nom: 'Prix d’achat', min: Math.round(demande * 0.7 / 5000) * 5000, max: Math.round(demande * 1.1 / 5000) * 5000, pas: 5000,
-        lire: (a) => val(a.acquisition.prix_vise) ?? val(a.acquisition.prix_demande), ecrire: (a, v) => poser(a.acquisition, 'prix_vise', v), fmt: F.argent },
-      { id: 'c-tga', nom: 'TGA d’évaluation', min: 0.03, max: 0.065, pas: 0.0005,
-        lire: (a) => val(a.hypotheses.tga_evaluation), ecrire: (a, v) => poser(a.hypotheses, 'tga_evaluation', v), fmt: (v) => F.pourcent(v) },
-      { id: 'c-capture', nom: 'Capture cible (du potentiel)', min: Math.floor(resBase.revenus.pct_en_place * 100) / 100, max: 1, pas: 0.01,
-        lire: (a) => val(a.hypotheses.capture_cible), ecrire: (a, v) => poser(a.hypotheses, 'capture_cible', v), fmt: (v) => F.pourcent(v, 0) },
-      { id: 'c-horizon', nom: 'Horizon de capture', min: 0, max: 48, pas: 1,
-        lire: (a) => val(a.hypotheses.horizon_capture_mois), ecrire: (a, v) => poser(a.hypotheses, 'horizon_capture_mois', v), fmt: (v) => `${v} mois` },
+      { id: 'c-prix', nom: 'Prix d’achat', min: arr5(ancreBasse * 0.7), max: arr5(ancreHaute * 1.2), pas: 5000, fmt: F.argent,
+        lire: (a) => val(a.acquisition.prix_vise) ?? val(a.acquisition.prix_demande) ?? resBase.prix_analyse,
+        ecrire: (a, v) => poser(a.acquisition, 'prix_vise', v), modifs: (v) => [{ chemin: 'acquisition.prix_vise', valeur: v }] },
+      { id: 'c-tga', nom: 'TGA d’évaluation', min: 0.03, max: 0.065, pas: 0.0005, fmt: (v) => F.pourcent(v),
+        lire: (a) => hyp(a, 'tga_evaluation', H.tga_evaluation), ecrire: (a, v) => poser(a.hypotheses, 'tga_evaluation', v),
+        modifs: (v) => [{ chemin: 'hypotheses.tga_evaluation', valeur: v }] },
+      { id: 'c-tga-sortie', nom: 'TGA de sortie', min: 0.03, max: 0.07, pas: 0.0005, fmt: (v) => F.pourcent(v),
+        lire: (a) => hyp(a, 'tga_sortie', H.tga_sortie), ecrire: (a, v) => poser(a.hypotheses, 'tga_sortie', v),
+        modifs: (v) => [{ chemin: 'hypotheses.tga_sortie', valeur: v }] },
+      { id: 'c-ecart', nom: 'Écart exigé pour le prix cible', min: 25, max: 350, pas: 5, fmt: (v) => `${v} pdb`,
+        lire: (a) => (a.hypotheses.ecarts_pdb ? a.hypotheses.ecarts_pdb.cible : ecartsBase.cible),
+        ecrire: (a, v) => { a.hypotheses.ecarts_pdb = { ouverture: v + (ecartsBase.ouverture - ecartsBase.cible), cible: v, plafond: Math.max(0, v - (ecartsBase.cible - ecartsBase.plafond)) }; },
+        modifs: (v) => [{ chemin: 'hypotheses.ecarts_pdb', valeur: { ouverture: v + (ecartsBase.ouverture - ecartsBase.cible), cible: v, plafond: Math.max(0, v - (ecartsBase.cible - ecartsBase.plafond)) } }] },
+      { id: 'c-capture', nom: 'Cible de loyers (part de l’écart capturée)', min: 0, max: 1, pas: 0.01, fmt: (v) => F.pourcent(v, 0),
+        lire: (a) => { const e = val(a.hypotheses.capture_ecart); return e !== null && e !== undefined ? e : Math.round(H.capture_ecart * 100) / 100; },
+        ecrire: (a, v) => { a.hypotheses.capture_ecart = v; a.hypotheses.capture_cible = null; },
+        modifs: (v) => [{ chemin: 'hypotheses.capture_cible', valeur: null }, { chemin: 'hypotheses.capture_ecart', valeur: v }] },
+      { id: 'c-horizon', nom: 'Délai pour atteindre la cible', min: 0, max: 48, pas: 1, fmt: (v) => `${v} mois`,
+        lire: (a) => hyp(a, 'horizon_capture_mois', H.horizon_capture_mois), ecrire: (a, v) => poser(a.hypotheses, 'horizon_capture_mois', v),
+        modifs: (v) => [{ chemin: 'hypotheses.horizon_capture_mois', valeur: v }] },
     ];
-    if (prog) defs.push({ id: 'c-taux', nom: 'Taux réel du prêt', min: 0.02, max: 0.08, pas: 0.0005,
-      lire: (a) => tauxReel(a, programmeDuScenario(a) || prog), ecrire: (a, v) => poserTaux(a, programmeDuScenario(a) || prog, v), fmt: (v) => F.pourcent(v) });
+    if (resBase.repositionnement.approche !== 'aucun') defs.push({ id: 'c-acceptation', nom: 'Taux d’acceptation des locataires', min: 0.5, max: 1, pas: 0.05, fmt: (v) => F.pourcent(v, 0),
+      lire: (a) => { const x = (a.repositionnement || {}).taux_acceptation; return x === null || x === undefined ? 1 : x; },
+      ecrire: (a, v) => { a.repositionnement = a.repositionnement || {}; a.repositionnement.taux_acceptation = v; },
+      modifs: (v) => [{ chemin: 'repositionnement.taux_acceptation', valeur: v }] });
+    if (prog) defs.push({ id: 'c-taux', nom: 'Taux réel du prêt', min: 0.02, max: 0.08, pas: 0.0005, fmt: (v) => F.pourcent(v),
+      lire: (a) => tauxReel(a, prog), ecrire: (a, v) => poserTaux(a, prog, v),
+      modifs: (v) => [{ chemin: `regles.financement.programmes.${prog}.taux_reel`, valeur: v }] });
+    curseurs = defs;
     const grille = el('div', { class: 'curseurs' });
     const arrondir = (v, pas) => Math.round(v / pas) * pas;
     for (const d of defs) {
@@ -324,35 +356,81 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texte).then(() => { etat.textContent = 'Copié. Colle ce texte à Claude pour mettre le dossier à jour.'; }, repli); else repli();
     });
     s.append(el('div', { class: 'actions' }, [copier, retour, etat]), zone);
-    synchroniser = () => { for (const d of defs) { const v = d.lire(analyse); if (v !== null) { d.entree.value = v; d.sortie.textContent = d.fmt(v); } } choix.value = analyse.scenarios.find((x) => x.base === true).id; };
+    synchroniser = () => { for (const d of defs) { const v = d.lire(analyse); if (v !== null && v !== undefined) { d.entree.value = v; d.sortie.textContent = d.fmt(v); } } choix.value = analyse.scenarios.find((x) => x.base === true).id; };
   }
   let synchroniser = () => {};
+
+  const VERDICTS_PRIX = { 'défendable': 'bon', 'limite': 'attention', 'trop cher': 'critique' };
+  const NOMS_APPROCHES = { gre_a_gre: 'Ententes de gré à gré', rachat_bail: 'Rachats de bail', reprise_renovation: 'Reprise et rénovation', aucun: 'Aucun repositionnement' };
+
+  function dessinerPrix() {
+    const s = vider($('prix'));
+    const P = res.prix, H = res.hypotheses, R = res.repositionnement, b = baseDe(res);
+    const h = b.rendement.horizon_ans;
+    titre(s, 'Comment on arrive au prix', 'Prix = RNN stabilisé ÷ (TGA de sortie + écart exigé) − repositionnement − travaux majeurs. Chaque étape se conteste.');
+    const marches = { montreal: 'Montréal et couronnes', secondaire: 'Marché secondaire' };
+    const constante = b.stabilise.pret_brut > 0 ? (b.stabilise.service_annuel - b.stabilise.service_autres) / b.stabilise.pret_brut : null;
+    const cible = P.paliers.find((x) => x.code === 'cible');
+    s.append(tableau(['Étape', 'Ce qui est retenu', 'Effet'], [
+      ['1. Emplacement', `${marches[res.immeuble.marche] || res.immeuble.marche} · TGA d’évaluation ${F.pourcent(H.tga_evaluation)} · TGA de sortie ${F.pourcent(H.tga_sortie)}`,
+        `Valeur en place : ${F.argent(P.rnn_en_place / H.tga_evaluation)}`],
+      ['2. Potentiel d’optimisation', `${NOMS_APPROCHES[R.approche]} · cible de ${F.pourcent(H.capture_ecart, 0)} de l’écart, soit ${F.pourcent(H.capture_cible, 1)} du marché, en ${H.horizon_capture_mois} mois · acceptation ${F.pourcent(R.taux_acceptation, 0)}`,
+        `RNN de ${F.argent(P.rnn_en_place)} à ${F.argent(P.rnn_stabilise)} · programme : ${F.argent(P.cout_repositionnement)}`],
+      ['3. Travaux majeurs', P.travaux > 0 ? 'Retirés du prix dollar pour dollar' : 'Aucuns travaux majeurs inscrits', F.argent(P.travaux)],
+      ['4. Taux d’intérêt', `Ils ne déplacent pas les trois prix; ils les qualifient. Coût annuel de la dette : ${constante === null ? 'n. d.' : F.pourcent(constante)}`,
+        `TGA d’acquisition au prix cible : ${F.pourcent(cible.tga_acquisition)}${constante !== null && cible.tga_acquisition !== null ? (cible.tga_acquisition >= constante ? ' (levier positif)' : ' (levier négatif)') : ''}`],
+    ], { texte: [0, 1, 2] }));
+    s.append(el('div', { class: 'sous-section', style: 'margin-top:16px' }, [el('h3', { text: 'Les trois prix, qualifiés aux taux du jour' }),
+      tableau(['Palier', 'Écart exigé', 'Prix', 'Par porte', 'TGA d’acq.', 'Mise de fonds', 'RCD réel', `TRI ${h} ans`, 'Valeur créée', `RCD ≥ 1,00 · TRI ≥ ${F.pourcent(P.tri_vise, 0)}`],
+        P.paliers.map((x) => ({ classe: x.code === 'cible' ? 'accent' : null, cellules: [x.etiquette, `${x.ecart_pdb} pdb`, F.argent(x.prix), F.argent(x.par_porte), F.pourcent(x.tga_acquisition),
+          F.argent(x.financier ? x.financier.mise_de_fonds : null), F.ratio(x.financier ? x.financier.rcd_reel : null), F.pourcent(x.financier ? x.financier.tri : null, 1),
+          x.financier ? argentNeg(x.financier.valeur_creee) : 'n. d.',
+          { texte: `${x.reperes_respectes.rcd ? '✓' : '✗'} RCD · ${x.reperes_respectes.tri ? '✓' : '✗'} TRI`, classe: x.reperes_respectes.rcd && x.reperes_respectes.tri ? 'ok' : 'ko' }] })), { texte: [0] })]));
+    const controle = P.prix_controle_sans_limite ? 'au-delà du plafond' : P.prix_controle_tri === null ? 'inatteignable dans l’intervalle étudié' : F.argent(P.prix_controle_tri);
+    const plusBas = !P.prix_controle_sans_limite && (P.prix_controle_tri === null || P.prix_controle_tri < cible.prix);
+    s.append(el('p', { class: plusBas ? 'bandeau critique' : 'note', style: 'margin-top:10px', text:
+      `Prix de contrôle, qui donne un TRI de ${F.pourcent(P.tri_vise, 0)} aux taux du jour : ${controle}. ` + (plusBas ? 'Il est plus bas que le prix cible : retenir le plus bas des deux.' : 'Il est au-dessus du prix cible : la règle des écarts est la contrainte.') }));
+    s.append(el('div', { class: 'sous-section' }, [el('h3', { text: 'Sensibilité du prix cible' }),
+      tableau(['Si…', 'Prix cible', 'Écart'], P.sensibilite.map((x) => [x.etiquette, F.argent(x.prix_cible), argentNeg(x.ecart)]), { texte: [0] })]));
+    if (res.test_acceptation) {
+      s.append(el('div', { class: 'sous-section' }, [el('h3', { text: 'Et si tous les locataires n’acceptent pas?' }),
+        tableau(['Acceptation', 'RNN stabilisé', 'Coût du programme', 'Prix cible', 'RCD réel au prix analysé', `TRI ${h} ans au prix analysé`],
+          res.test_acceptation.map((x) => [F.pourcent(x.taux, 0), F.argent(x.rnn_stabilise), F.argent(x.cout_programme), F.argent(x.prix_cible),
+            { texte: F.ratio(x.rcd_reel), classe: x.rcd_reel < 1 ? 'ko' : '' }, F.pourcent(x.tri, 1)]))]));
+    }
+  }
 
   function dessinerEchelle() {
     const s = vider($('echelle-prix'));
     const h = baseDe(res).rendement.horizon_ans;
-    titre(s, 'Échelle de prix', 'Rentabilité et risque du scénario de base à chaque palier de prix. Les repères sont indicatifs : ✓ respecté, ✗ non respecté.');
+    titre(s, 'Échelle de prix', 'Rentabilité et risque du scénario de base à chaque prix. L’écart est le rendement sur coût moins le TGA de sortie. Repères indicatifs : ✓ respecté, ✗ non respecté.');
     const rep = Object.fromEntries(res.reperes.map((x) => [x.code, x.seuil]));
     const marque = (v, seuil, texte) => (v === null || v === undefined ? { texte, classe: '' } : v >= seuil ? { texte: '✓ ' + texte, classe: 'ok' } : { texte: '✗ ' + texte, classe: 'ko' });
-    s.append(tableau(['Prix', '% du demandé', 'TGA d’acq.', 'Mise de fonds', 'Argent qui reste', 'Valeur créée', 'RCD stabilisé', 'RCD au stress', `TRI ${h} ans`, 'Multiple', 'Flux / porte / mois'],
-      res.echelle_prix.map((l) => ({ classe: l.est_prix_vise ? 'accent' : null, cellules: [
-        F.argent(l.prix) + (l.est_prix_vise ? ' ◄ visé' : ''), F.pourcent(l.pct_du_demande, 1), F.pourcent(l.tga_acquisition), F.argent(l.mise_de_fonds), F.argent(l.argent_qui_reste),
+    const nom = (l) => F.argent(l.prix) + (l.etiquette ? ` ◄ ${[l.etiquette, l.etiquette_secondaire].filter(Boolean).join(', ')}` : '');
+    s.append(tableau(['Prix', 'Écart', 'Verdict', 'Rendement sur coût', 'Mise de fonds', 'Valeur créée', 'RCD stabilisé', `TRI ${h} ans`, 'Multiple'],
+      res.echelle_prix.map((l) => ({ classe: l.etiquette ? 'accent' : null, cellules: [
+        nom(l), `${F.nombre(l.ecart_pdb)} pdb`, { texte: el('span', { class: 'pastille ' + VERDICTS_PRIX[l.verdict], text: l.verdict }) }, F.pourcent(l.rendement_sur_cout), F.argent(l.mise_de_fonds),
         marque(l.valeur_creee, rep.valeur_creee, F.argent(l.valeur_creee)), marque(l.rcd_refinancement, rep.rcd_refinancement, F.ratio(l.rcd_refinancement)),
-        { texte: F.ratio(l.rcd_stress_combine), classe: l.rcd_stress_combine < 1 ? 'neg' : '' },
-        marque(l.tri, rep.tri, F.pourcent(l.tri, 1)), marque(l.multiple, rep.multiple, F.fois(l.multiple)), argentNeg(l.flux_par_porte_mois)] }))));
+        marque(l.tri, rep.tri, F.pourcent(l.tri, 1)), marque(l.multiple, rep.multiple, F.fois(l.multiple))] }))));
     const fmtSeuil = (x) => (x.unite === 'argent' ? F.argent(x.seuil) : x.unite === 'pourcent' ? F.pourcent(x.seuil, 0) : x.unite === 'fois' ? F.fois(x.seuil) : F.ratio(x.seuil));
-    s.append(el('div', { class: 'sous-section', style: 'margin-top:16px' }, [el('h3', { text: 'Repères : prix le plus élevé qui respecte chacun' }),
+    s.append(el('details', {}, [el('summary', { text: 'Repères aux taux du jour : prix le plus élevé qui respecte chacun' }),
       tableau(['Repère', 'Seuil', 'Prix maximum', 'Au prix analysé'], res.reperes.map((x) => [x.etiquette, '≥ ' + fmtSeuil(x),
         x.prix_max === null ? 'Aucun dans l’intervalle étudié' : x.sans_limite ? 'Respecté à tous les prix étudiés' : F.argent(x.prix_max),
         x.respecte_au_prix_analyse ? { texte: '✓ respecté', classe: 'ok' } : { texte: '✗ non respecté', classe: 'ko' }]), { texte: [0] })]));
-    const pc = res.prix_cible;
-    if (pc) {
-      s.append(el('div', { class: 'sous-section' }, [el('h3', { text: 'Prix cible par triangulation' }), tableau(['Méthode', 'Cible', 'Prix'], [
-        ['Ancrage sur le TGA d’acquisition visé', F.pourcent(pc.tga_vise), F.argent(pc.par_tga)],
-        [`Calcul à rebours du TRI visé`, F.pourcent(pc.tri_vise, 0), pc.par_tri === null && pc.tri_vise !== null ? 'Inatteignable dans l’intervalle' : F.argent(pc.par_tri)],
-        { classe: 'total', cellules: ['Fourchette de contre-offre', '', `${F.argent(pc.fourchette[0])} à ${F.argent(pc.fourchette[1])}`] },
-        ['Prix de retrait', '', F.argent(pc.retrait)]], { texte: [0] })]));
-    }
+  }
+
+  function dessinerCroise() {
+    const s = vider($('tableau-croise'));
+    const t = res.tableau_croise;
+    titre(s, 'Valeur selon le TGA et le niveau des loyers', `Valeur = RNN ÷ TGA. La ligne surlignée est le TGA d’évaluation le plus proche de celui du dossier (${F.pourcent(t.tga_retenu)}). Le TGA d’acquisition est un indicateur du prix payé, jamais un intrant.`);
+    const entetes = ['TGA'].concat(t.colonnes.map((c) => c.etiquette + (c.cible ? ' ◄ cible' : '')));
+    const sous = { classe: 'total', cellules: ['RNN'].concat(t.colonnes.map((c) => F.argent(c.rnn))) };
+    const part = { cellules: ['Part du marché'].concat(t.colonnes.map((c) => F.pourcent(c.pct_marche, 1))) };
+    const corps = (m) => t.tga.map((x, i) => ({ classe: i === t.indice_tga_retenu ? 'accent' : null, cellules: [F.pourcent(x)].concat(m[i].map((v) => F.argent(v))) }));
+    s.append(tableau(entetes, [part, sous].concat(corps(t.valeurs))));
+    s.append(el('details', {}, [el('summary', { text: 'Prise de valeur par rapport à aujourd’hui, au même TGA' }), tableau(entetes, corps(t.prise_de_valeur))]));
+    const rnn = res.niveaux[0];
+    s.append(el('p', { class: 'note', style: 'margin-top:10px', text: `RNN en place après fonds de remplacement : ${F.argent(rnn.rne)}. Avant fonds de remplacement (convention du 1er septembre 2026) : ${F.argent(rnn.rnn_hors_fonds)}. Le dossier retient ${res.regles.rnn.fonds_remplacement_inclus === false ? 'le second pour la valeur' : 'le premier'}.` }));
   }
 
   function structureScenario(sc) {
@@ -375,13 +453,18 @@
     const ligneT = (nom, f) => [nom].concat(sc.map(f));
     s.append(tableau([''].concat(sc.map((x) => `${x.id}${x.id === res.id_scenario_base ? ' (base)' : ''}`)), [
       { cellules: ligneT('Montage', (x) => x.nom) },
+      ligneT('Dette à la clôture', (x) => F.argent(x.cloture.dette_totale)),
+      ligneT('RCD à la clôture, toutes dettes', (x) => (x.cloture.rcd === null ? 'Sans dette' : { texte: F.ratio(x.cloture.rcd), classe: x.cloture.rcd < res.regles.reperes.rcd_cloture_min ? 'ko' : '' })),
+      ligneT('RPV à la clôture', (x) => F.pourcent(x.cloture.rpv, 0)),
       ligneT('Mise de fonds à la clôture', (x) => F.argent(x.equite.mise_de_fonds)),
       ligneT('Équité totale déployée', (x) => F.argent(x.equite.equite_totale)),
       ligneT('Portage avant refinancement', (x) => argentNeg(x.equite.portage_transitoire)),
       ligneT('Encaisse libérée au refinancement', (x) => argentNeg(x.equite.encaisse_liberee)),
       ligneT('Argent qui reste', (x) => F.argent(x.equite.argent_qui_reste)),
       ligneT('Valeur créée', (x) => argentNeg(x.equite.valeur_creee)),
-      ligneT('RCD stabilisé', (x) => ({ texte: F.ratio(x.stabilise.rcd), classe: x.stabilise.rcd < 1 ? 'ko' : '' })),
+      ligneT('Prêt maximal, une fois stabilisé', (x) => F.argent(x.stabilise.pret_brut)),
+      ligneT(`Prêt vivable (RCD réel de ${F.ratio(res.regles.reperes.rcd_reel_vivable)})`, (x) => F.argent(x.stabilise.pret_vivable)),
+      ligneT('RCD stabilisé', (x) => (x.stabilise.sans_dette ? 'Sans dette' : { texte: F.ratio(x.stabilise.rcd), classe: x.stabilise.rcd < 1 ? 'ko' : '' })),
       ligneT('RCD au stress combiné', (x) => ({ texte: F.ratio(x.stress[5].rcd), classe: x.stress[5].rcd < 1 ? 'neg' : '' })),
       ligneT('Flux par porte, par mois', (x) => argentNeg(x.stabilise.flux_par_porte_mois)),
       ligneT(`TRI sur ${h} ans`, (x) => F.pourcent(x.rendement.tri, 1)),
@@ -406,7 +489,7 @@
     const col = (nom, f, classe) => ({ classe, cellules: [nom].concat(b.annuel.map(f)) });
     s.append(tableau(['Poste'].concat(b.annuel.map((x) => 'An ' + x.an)), [
       col('Revenu brut potentiel', (x) => F.argent(x.rbp)), col('Revenu brut effectif', (x) => F.argent(x.rbe)), col('Dépenses', (x) => F.argent(x.depenses)),
-      col('Revenu net d’exploitation', (x) => F.argent(x.rne), 'total'), col('Service de la dette', (x) => F.argent(x.service_dette)),
+      col('Revenu net normalisé (RNN)', (x) => F.argent(x.rne), 'total'), col('Service de la dette', (x) => F.argent(x.service_dette)),
       col('  dont intérêts', (x) => F.argent(x.interets)), col('  dont capital remboursé', (x) => F.argent(x.capital)),
       col('Flux de trésorerie', (x) => argentNeg(x.flux), 'total'), col('Flux cumulé', (x) => argentNeg(x.flux_cumule)),
       col('RCD', (x) => ({ texte: F.ratio(x.rcd), classe: x.rcd < 1 ? 'ko' : '' })), col('Solde de la dette', (x) => F.argent(x.solde_dette)),
@@ -452,13 +535,9 @@
 
   function dessinerValeur() {
     const s = vider($('valeur'));
-    const tga = val(analyse.hypotheses.tga_evaluation);
-    titre(s, 'Valeur selon le niveau de capture', `Valeur = RNE normalisé ÷ TGA d’évaluation (${F.pourcent(tga)}). Le TGA d’acquisition est un indicateur du prix payé, jamais un intrant.`);
-    s.append(tableau(['Niveau de revenus', '% du potentiel', 'Revenu brut potentiel', 'Revenu brut effectif', 'Dépenses', 'Ratio de dépenses', 'RNE normalisé', 'Valeur', 'Écart au prix analysé'],
-      res.niveaux.map((n) => [n.etiquette, F.pourcent(n.pct, 1), F.argent(n.rbp), F.argent(n.rbe), F.argent(n.depenses_total), F.pourcent(n.ratio_depenses, 1), F.argent(n.rne), F.argent(n.valeur), argentNeg(n.valeur - res.prix_analyse)]), { texte: [0] }));
-    s.append(el('details', {}, [el('summary', { text: 'Sensibilité de la valeur au TGA' }), tableau(['TGA'].concat(res.niveaux.map((n) => n.etiquette)),
-      res.sensibilite_valeur.map((l) => [F.pourcent(l.tga)].concat(l.valeurs.map((v) => ({ texte: F.argent(v), classe: v >= res.prix_analyse ? 'ok' : 'neg' }))))),
-    el('p', { class: 'note', text: 'Vert : la valeur atteint le prix analysé. Rouge : elle est en dessous.' })]));
+    titre(s, 'Revenus et dépenses normalisés par niveau de loyers', 'Dépenses réelles déclarées, complétées par les barèmes 2L. En dollars d’aujourd’hui.');
+    s.append(tableau(['Niveau de revenus', '% du potentiel', 'Revenu brut potentiel', 'Revenu brut effectif', 'Dépenses', 'Ratio de dépenses', 'RNN', 'Valeur', 'Écart au prix analysé'],
+      res.niveaux.map((n) => [n.etiquette, F.pourcent(n.pct, 1), F.argent(n.rbp), F.argent(n.rbe), F.argent(n.depenses_total), F.pourcent(n.ratio_depenses, 1), F.argent(n.rnn_valeur), F.argent(n.valeur), argentNeg(n.valeur - res.prix_analyse)]), { texte: [0] }));
   }
 
   function dessinerRevenus() {
@@ -475,8 +554,17 @@
     const p = res.projet;
     titre(s, 'Compte de projet');
     s.append(tableau(['Poste', 'Montant', 'Par porte'], [['Prix d’achat', p.prix], ['Frais de transaction', p.frais_transaction], ['Droits de mutation', p.mutation.droits], ['Courtage', p.courtage],
-      ['Travaux', p.travaux], ['Frais de négociation (rachats de bail, indemnités)', p.frais_negociation]].map((l) => [l[0], F.argent(l[1]), F.argent(l[1] / res.immeuble.logements)])
+      ['Travaux majeurs', p.travaux], ['Programme de repositionnement', p.repositionnement]].map((l) => [l[0], F.argent(l[1]), F.argent(l[1] / res.immeuble.logements)])
       .concat([{ classe: 'total', cellules: ['Coût total du projet', F.argent(p.cout_total), F.argent(p.cout_total / res.immeuble.logements)] }]), { texte: [0] }));
+    const R = res.repositionnement;
+    s.append(el('details', { open: true }, [el('summary', { text: `Programme de repositionnement : ${NOMS_APPROCHES[R.approche]}` }), tableau(['Poste', 'Valeur'], [
+      ['Logements visés (loués sous le seuil du marché)', String(R.logements_vises)],
+      R.approche === 'reprise_renovation' ? ['Logements repris', String(R.logements_repris)] : ['Taux d’acceptation retenu', F.pourcent(R.taux_acceptation, 0)],
+      ['Hausse de loyer mensuelle obtenue', F.argent(R.hausse_mensuelle)],
+      ['Hausse moyenne par logement visé', F.argent(R.hausse_moyenne_par_logement_vise)],
+      ['Compensations aux locataires', F.argent(R.cout.compensation)], ['Thermopompes', F.argent(R.cout.thermopompes)],
+      ['Indemnités de reprise', F.argent(R.cout.indemnites)], ['Rénovations à la relocation', F.argent(R.cout.renovations)],
+      { classe: 'total', cellules: ['Coût total du programme', F.argent(R.cout.total)] }], { texte: [0] })]));
     s.append(el('details', {}, [el('summary', { text: `Détail des droits de mutation (base d’imposition ${F.argent(p.mutation.base)})` }), tableau(['De', 'À', 'Taux', 'Montant imposable', 'Droits'],
       p.mutation.tranches.map((t) => [F.argent(t.de), t.a === null ? 'sans plafond' : F.argent(t.a), F.pourcent(t.taux, 1), F.argent(t.imposable), F.argent(t.montant)])),
     el('p', { class: 'note', text: 'Barème à valider pour la municipalité. La base est le plus élevé du prix et de l’évaluation municipale ajustée.' })]));
@@ -505,8 +593,12 @@
     ajouter('Prix visé', a.acquisition.prix_vise, F.argent);
     ajouter('Évaluation municipale', a.immeuble.evaluation_municipale, F.argent);
     ajouter('TGA d’évaluation', a.hypotheses.tga_evaluation, (v) => F.pourcent(v));
-    ajouter('Capture cible (du potentiel)', a.hypotheses.capture_cible, (v) => F.pourcent(v, 0));
-    ajouter('Horizon de capture', a.hypotheses.horizon_capture_mois, (v) => `${v} mois`);
+    const HY = res.hypotheses;
+    lignes.push(['TGA de sortie', F.pourcent(HY.tga_sortie), '', '']);
+    lignes.push(['Cible de loyers', `${F.pourcent(HY.capture_ecart, 0)} de l’écart, soit ${F.pourcent(HY.capture_cible, 1)} du marché`, '', '']);
+    lignes.push(['Délai pour atteindre la cible', `${HY.horizon_capture_mois} mois`, '', '']);
+    lignes.push(['Écarts exigés (ouverture, cible, plafond)', `${HY.ecarts_pdb.ouverture}, ${HY.ecarts_pdb.cible} et ${HY.ecarts_pdb.plafond} pdb`, '', '']);
+    lignes.push(['Approche de repositionnement', NOMS_APPROCHES[res.repositionnement.approche], '', '']);
     ajouter('Horizon de détention', a.hypotheses.horizon_detention_ans, (v) => `${v} ans`);
     for (const [type, brut] of Object.entries(a.loyers_marche || {})) ajouter(`Loyer marchand ${type}`, brut, F.argent);
     for (const [cle, nom] of [['taxes_municipales', 'Taxes municipales'], ['taxes_scolaires', 'Taxes scolaires'], ['assurance', 'Assurance'], ['energie', 'Énergie']]) ajouter(nom, (a.depenses || {})[cle], F.argent);
@@ -515,7 +607,7 @@
     const prog = programmeDuScenario(a);
     const regl = [['Vacance et mauvaises créances', F.pourcent(r.depenses.vacance, 1)], ['Entretien', F.argent(r.depenses.entretien_par_porte) + ' / porte'], ['Conciergerie', F.argent(r.depenses.conciergerie_par_porte) + ' / porte'],
       ['Fonds de remplacement', F.argent(r.depenses.fonds_remplacement_par_porte) + ' / porte'], ['Gestion', F.pourcent(r.depenses.gestion_pct_rbe, 1) + ' du RBE'], ['Autres coûts', F.pourcent(r.depenses.autres_pct_rbe, 1) + ' du RBE'],
-      ['Indexation des revenus', F.pourcent(r.projection.indexation_revenus, 1) + ' par an'], ['Inflation des dépenses', F.pourcent(r.projection.inflation_depenses, 1) + ' par an'], ['Frais de vente', F.pourcent(r.projection.frais_vente, 1)]];
+      ['Indexation des loyers', F.pourcent(r.projection.indexation_loyers, 1) + ' par an'], ['Inflation des dépenses réelles', F.pourcent(r.projection.inflation_depenses_reelles, 1) + ' par an'], ['Indexation des barèmes par porte', F.pourcent(r.projection.indexation_baremes, 1) + ' par an'], ['Frais de vente', F.pourcent(r.projection.frais_vente, 1)]];
     if (prog) {
       const pg = r.financement.programmes[prog];
       regl.push([`Programme ${pg.nom}`, `RPV ${F.pourcent(pg.rpv, 0)} · RCD ${F.ratio(pg.rcd_min)} · test ${F.pourcent(pg.taux_test)} · réel ${F.pourcent(pg.taux_reel)} · ${pg.amortissement_ans} ans · prime ${F.pourcent(pg.prime)}`]);
@@ -526,7 +618,7 @@
   }
 
   function dessinerTout() {
-    dessinerEntete(); dessinerPoints(); dessinerKpi(); dessinerEchelle(); dessinerScenarios(); dessinerFlux(); dessinerStress();
+    dessinerEntete(); dessinerPoints(); dessinerKpi(); dessinerPrix(); dessinerEchelle(); dessinerCroise(); dessinerScenarios(); dessinerFlux(); dessinerStress();
     dessinerPartenaires(); dessinerValeur(); dessinerRevenus(); dessinerProjet(); dessinerHypotheses();
   }
   function recalculer() {

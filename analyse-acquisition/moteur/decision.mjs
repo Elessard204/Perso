@@ -161,7 +161,7 @@ export function signaux({ sim, lignesStress, rev, prix, ecartRegle24, paliers, p
   }
   if (endette && sim.stabilise.contrainte === 'RCD') {
     ajouter('contrainte_rcd', 'info',
-      'Le prêt est limité par les revenus (RCD), pas par la valeur : seule une hausse du RNE augmente le financement.',
+      'Le prêt est limité par les revenus (RCD), pas par la valeur : seule une hausse du RNN augmente le financement.',
       'Concentrer l’effort sur les revenus et les dépenses, pas sur l’évaluation.');
   }
   const vacantes = rev.unites.filter((u) => u.vacante).length;

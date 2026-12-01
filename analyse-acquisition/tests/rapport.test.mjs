@@ -25,7 +25,7 @@ test('le rapport de la démo est un fichier unique avec toutes les sections', ()
   assert.equal(chemin, join(d, 'rapport.html'));
   const html = readFileSync(chemin, 'utf8');
   assert.ok(html.startsWith('<!DOCTYPE html>'));
-  for (const id of ['entete', 'pourquoi', 'points-attention', 'kpi', 'curseurs', 'echelle-prix', 'scenarios', 'flux', 'stress',
+  for (const id of ['entete', 'pourquoi', 'conditions', 'kpi', 'curseurs', 'prix', 'echelle-prix', 'tableau-croise', 'scenarios', 'flux', 'stress',
     'partenaires', 'valeur', 'revenus', 'projet', 'donnees-manquantes', 'hypotheses']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }

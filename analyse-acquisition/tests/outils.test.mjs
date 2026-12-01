@@ -88,7 +88,7 @@ test('calculer : écrit resultats.json identique au moteur et imprime un résum�
   const r = calculer(d);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(lireJson(join(d, 'resultats.json')), JSON.parse(JSON.stringify(analyser(chargerDemo(), chargerRegles()))));
-  for (const mot of ['Prix analysé', 'TGA d’acquisition', 'RNE', 'Mise de fonds', 'Argent qui reste', 'Valeur créée', 'RCD', 'TRI', 'Score', 'Signaux']) {
+  for (const mot of ['Prix proposés', 'Prix de contrôle', 'Prix analysé', 'TGA d’acquisition', 'RNN', 'Mise de fonds', 'Argent qui reste', 'Valeur créée', 'RCD', 'TRI', 'Score', 'Signaux']) {
     assert.ok(r.stdout.includes(mot), mot);
   }
   rmSync(d, { recursive: true });

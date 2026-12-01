@@ -75,6 +75,7 @@ export function prixDeLEchelle(paliers, a, r) {
 // Effet de quatre chocs sur le prix cible. `contexteAvec(modifier)` rend le contexte de prix d'une analyse modifiée.
 export function sensibilitePrix(c, plan, r, contexteAvec) {
   const s = r.prix.sensibilite;
+  const mille = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, String.fromCharCode(160));
   const couts = c.cout_repositionnement + c.travaux;
   const ecart = c.ecarts.cible / 10000;
   const base = prixResiduel(c.rnn_stabilise, c.tga_sortie, ecart, couts);
@@ -82,7 +83,7 @@ export function sensibilitePrix(c, plan, r, contexteAvec) {
   const cas = [
     ['energie', `+${s.energie_par_porte} $ par porte de dépenses d’énergie`, prixResiduel(c.rnn_stabilise - s.energie_par_porte * c.logements, c.tga_sortie, ecart, couts)],
     ['loyer_marche', `−${s.loyer_marche} $ par mois sur le loyer de marché`, prixResiduel(marche.rnn_stabilise, marche.tga_sortie, ecart, marche.cout_repositionnement + marche.travaux)],
-    ['repositionnement', `+${s.repositionnement_par_logement} $ par logement visé de coût de repositionnement`, prixResiduel(c.rnn_stabilise, c.tga_sortie, ecart, couts + s.repositionnement_par_logement * plan.logements_vises)],
+    ['repositionnement', `+${mille(s.repositionnement_par_logement)} $ par logement visé de coût de repositionnement`, prixResiduel(c.rnn_stabilise, c.tga_sortie, ecart, couts + s.repositionnement_par_logement * plan.logements_vises)],
     ['tga_sortie', `+${s.tga_sortie_pdb} points de base sur le TGA de sortie`, prixResiduel(c.rnn_stabilise, c.tga_sortie + s.tga_sortie_pdb / 10000, ecart, couts)],
   ];
   return cas.map(([code, etiquette, prix]) => ({ code, etiquette, prix_cible: prix, ecart: prix - base }));
