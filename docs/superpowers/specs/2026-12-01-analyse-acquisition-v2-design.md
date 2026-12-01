@@ -101,13 +101,13 @@ Lignes : TGA de 3,50 % à 5,50 % par palier de 0,25 %. Colonnes : RNN en place, 
 
 **Capture.** Éric exprime la même cible de deux façons (87,5 % du marché, ou 50 % de l'écart). L'outil accepte `hypotheses.capture_cible` (pourcentage du marché) ou `hypotheses.capture_ecart` (pourcentage de l'écart), jamais les deux, et affiche toujours les deux.
 
-**RNN.** Convention la plus récente (« méthode Equinox », 10 et 22 septembre) : le fonds de remplacement fait partie des dépenses, et le même chiffre sert à la valeur et au prêt. Une règle (`valeur.fonds_remplacement_dans_rnn`, vraie par défaut) permet de revenir à la convention du 1er septembre, où le fonds est exclu de la valeur et déduit seulement au test du prêt. Le rapport affiche toujours les deux chiffres, étiquetés.
+**RNN.** Convention la plus récente (« méthode Equinox », 10 et 22 septembre) : le fonds de remplacement fait partie des dépenses, et le même chiffre sert à la valeur et au prêt. Une règle (`rnn.fonds_remplacement_inclus`, vraie par défaut) permet de revenir à la convention du 1er septembre, où le fonds est exclu de la valeur et déduit seulement au test du prêt. Le rapport affiche toujours les deux chiffres, étiquetés.
 
 **Plancher du loyer marchand.** La règle du 14 septembre est conservée : le loyer marchand d'une unité ne descend jamais sous son loyer en place. Les fichiers Granby et Candiac prennent un loyer de marché uniforme; l'écart attendu est petit (potentiel de 1 506 204 $ contre 1 504 800 $ sur les 96 logements).
 
 ### 4. TGA par marché et TGA de sortie
 
-`immeuble.marche` vaut `montreal` ou `secondaire`. Les règles proposent pour chacun un TGA d'évaluation et un TGA de sortie : 4,50 % et 4,50 % pour Montréal et couronnes (Equinox, septembre 2026); 4,75 % et 5,25 % pour un marché secondaire (classeur Granby). `hypotheses.tga_evaluation` et `hypotheses.tga_sortie` les remplacent quand ils sont donnés. La source de la règle « secondaire » précise que ces deux taux ont été calibrés le 1er septembre sur un RNN sans fonds de remplacement, et qu'ils sont à valider par comparables. Le TGA de sortie sert au prix résiduel et au prix de vente à l'horizon. Les repères de la version 1 (4,50 % optimisé, 4,25 % semi-optimisé) restent des consignes de jugement pour Claude.
+`immeuble.marche` vaut `montreal` ou `secondaire`. Les règles proposent pour chacun un TGA d'évaluation et un TGA de sortie : 4,50 % et 4,50 % pour Montréal et couronnes (Equinox, septembre 2026); 4,75 % et 5,25 % pour un marché secondaire (classeur Granby). `hypotheses.tga_evaluation` et `hypotheses.tga_sortie` les remplacent quand ils sont donnés. Sans `tga_sortie`, le moteur retient le plus élevé du TGA de sortie du marché et du TGA d'évaluation du dossier (décision prise à la revue finale : une revente à un TGA plus bas que celui de l'achat serait une hypothèse agressive par défaut). La source de la règle « secondaire » précise que ces deux taux ont été calibrés le 1er septembre sur un RNN sans fonds de remplacement, et qu'ils sont à valider par comparables. Le TGA de sortie sert au prix résiduel et au prix de vente à l'horizon. Les repères de la version 1 (4,50 % optimisé, 4,25 % semi-optimisé) restent des consignes de jugement pour Claude.
 
 ### 5. Financement
 
@@ -150,6 +150,7 @@ Lignes : TGA de 3,50 % à 5,50 % par palier de 0,25 %. Colonnes : RNN en place, 
 - **Logements visés** : loués sous 95 % du loyer de marché (seuil réglable).
 - **Taux d'acceptation** (`taux_acceptation`, 1 par défaut) : part de la hausse visée réellement obtenue; le coût suit. Le rapport montre toujours un tableau à 70 %, 85 % et 100 % : RNN stabilisé, prix cible, RCD réel, TRI.
 - Les thermopompes sont décaissées au mois 0, sauf indication.
+- **Logement vacant** : reloué au plein loyer de marché après le délai de location, dans toutes les approches (décision de la revue finale). `repositionnement.vacants_au_marche: false`, posé par la migration, conserve le comportement de la version 1 pour les dossiers existants.
 - Le gré à gré lève un signal permanent : gabarit d'entente à faire valider par un avocat en droit du logement avant la première approche.
 
 - **Un seul endroit par coût.** Les thermopompes, les compensations, les indemnités et les rénovations de reprise appartiennent au programme de repositionnement. `acquisition.travaux` ne contient que les travaux majeurs de l'immeuble (toiture, fenêtres, balcons). Rien n'est soustrait du prix deux fois.
@@ -192,6 +193,10 @@ Repère : 35 % du revenu brut effectif (fichier courtier). Si le ratio stabilis�
 5. Le taux d'acceptation réduit la hausse et le coût en proportion, sans choisir quels locataires refusent.
 6. Indexation par défaut : 2,5 %, 3 % et 3 %.
 7. Cible par défaut : 50 % de l'écart sur 24 mois en gré à gré, 90 % sur 18 mois autrement.
+8. TGA de sortie par défaut : le plus élevé du TGA de sortie du marché et du TGA d'évaluation du dossier.
+9. Un logement vacant se reloue au plein marché, quelle que soit l'approche.
+10. Sans refinancement, la situation stabilisée se lit après la fin du délai de capture et après tout renouvellement connu d'un prêt assumé, jamais avant le mois 12.
+11. Un refinancement assuré recharge la prime complète, même sur un prêt déjà assuré (prudent; à faire préciser par le courtier).
 
 ## Laissé au constructeur
 

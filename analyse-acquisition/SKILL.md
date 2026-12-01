@@ -66,10 +66,10 @@ Monte `analyse.json` (toujours `"version": 2`) en partant de `demo/Immeuble Dém
 | `acquisition.travaux` | Travaux majeurs de l'immeuble seulement (toiture, fenêtres, balcons) : `{ nom, montant, mois }`. Jamais les thermopompes ni les rénovations de logements repris, qui appartiennent au repositionnement. Date floue (« d'ici deux ans ») : mets le milieu de la fenêtre et dis-le. |
 | `depenses` | Seulement les dépenses réelles déclarées : taxes municipales, taxes scolaires, assurance, énergie, et `autres_reelles`. N'inscris ni entretien, ni conciergerie, ni gestion, ni fonds de remplacement : le moteur applique les barèmes. Vente sans courtier : surcharge `regles.projet.courtage_pct` à 0. |
 | `hypotheses.horizon_detention_ans` | 5 par défaut, 10 au plus. Un refinancement doit tomber dans cet horizon. |
-| `unites[].loyer` | 0 pour une unité vacante. |
+| `unites[].loyer` | 0 pour une unité vacante. Le moteur la reloue au plein loyer de marché après le délai de location (2 mois), quelle que soit l'approche. Si le logement ne peut pas se louer au marché tel quel, baisse son loyer marchand et dis pourquoi. |
 | `unites[].echeance` | Date `AAAA-MM-JJ` tirée d'un document. Inconnue : laisse le champ de côté. N'invente jamais une échéance. |
 | `unites[].occupation_depuis` | Date `AAAA-MM-JJ`. Si seule l'année est connue, mets le 1er janvier et note-le. |
-| `hypotheses.tga_evaluation`, `tga_sortie` | Facultatifs : le marché les propose. Le TGA de sortie sert au prix et à la vente à l'horizon. |
+| `hypotheses.tga_evaluation`, `tga_sortie` | Facultatifs : le marché les propose. Le TGA de sortie sert au prix et à la vente à l'horizon. Sans `tga_sortie`, le moteur prend le plus élevé du TGA de sortie du marché et du TGA d'évaluation du dossier : il ne suppose jamais une revente à un TGA plus bas que celui de l'achat. |
 | `hypotheses.capture_ecart` ou `capture_cible` | La cible de loyers, en part de l'écart (0,5) ou en part du marché (0,875). Jamais les deux. Sans elle, le défaut de l'approche s'applique. |
 | `hypotheses.horizon_capture_mois` | Délai pour atteindre la cible. Défaut de l'approche sinon. |
 | `hypotheses.ecarts_pdb` | `{ ouverture, cible, plafond }` en points de base. Défaut : 200, 150 et 125. |
@@ -117,7 +117,7 @@ Trois obligations dans ta recommandation :
 2. **Le garde-fou.** Si `garde_fou.favorable_interdit` est vrai, l'immeuble ne paie pas sa dette après refinancement au prix analysé : ta recommandation ne peut pas être favorable à ce prix.
 3. **Prêt maximal contre prêt vivable.** Ne présente jamais le prêt maximal (`stabilise.pret_brut`) sans son RCD au taux réel (`stabilise.rcd`). `stabilise.pret_vivable` est le prêt qui laisse un RCD réel de 1,20; cite les deux montants côte à côte. Pour chiffrer un montage au prêt vivable, ajoute un scénario dont le refinancement porte `"rcd_reel_vise": 1.20`.
 
-Dans la recommandation, arrondis les prix au millier; les chiffres exacts restent dans les tableaux. Trois « RNN » coexistent, ne les confonds pas : `prix.rnn_en_place` et `prix.rnn_stabilise` sont en dollars d'aujourd'hui (le second à la cible de loyers); `stabilise.rne` est le rythme annuel du mois du refinancement, loyers partiels et indexation compris.
+Dans la recommandation, arrondis les prix au millier; les chiffres exacts restent dans les tableaux. Trois « RNN » coexistent, ne les confonds pas : `prix.rnn_en_place` et `prix.rnn_stabilise` sont en dollars d'aujourd'hui (le second à la cible de loyers); `stabilise.rne` est le rythme annuel du mois du refinancement, loyers partiels et indexation compris. Sans refinancement, la situation stabilisée se lit au mois `stabilise.mois` : le plus tardif du mois 12, de la fin du délai de capture et du mois qui suit le renouvellement connu d'un prêt assumé. Cite ce mois quand tu donnes le RCD.
 
 ### 5. Produire les livrables
 
