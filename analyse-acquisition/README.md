@@ -1,6 +1,6 @@
 # Analyste d'acquisition 2L
 
-Compétence Claude qui analyse un immeuble multilogement avant une offre d'achat : un moteur de calcul fixe, un rapport HTML interactif et deux présentations PowerPoint. Les consignes de l'analyste sont dans `SKILL.md`. La conception est dans `docs/superpowers/specs/2026-11-30-analyse-acquisition-design.md`.
+Compétence Claude qui analyse un immeuble multilogement avant une offre d'achat : un moteur de calcul fixe, un rapport HTML interactif et deux présentations PowerPoint. Les consignes de l'analyste sont dans `SKILL.md`. La conception est dans `docs/superpowers/specs/` (version 1 du 30 novembre 2026, révision 2 du 1er décembre 2026).
 
 ## Installation
 
@@ -33,6 +33,18 @@ node outils/rapport.mjs "<dossier>"
 Écrit `rapport.html`, un seul fichier lisible hors ligne.
 
 ```bash
+node outils/cahier.mjs "<dossier>"
+```
+
+Écrit `cahier-courtier.html`, la page imprimable destinée au courtier hypothécaire.
+
+```bash
+node outils/migrer.mjs "<dossier>"
+```
+
+Convertit un `analyse.json` de version 1 à la version 2, en épinglant dans le dossier les règles d'origine.
+
+```bash
 node outils/presentation.mjs "<dossier>" --type associes
 ```
 
@@ -57,7 +69,7 @@ node outils/rapport.mjs "demo/Immeuble Démo, Ville (12plex)"
 
 ## Modifier les règles
 
-`regles-2l.json` contient les barèmes de dépenses, les paramètres des programmes de financement, les barèmes de droits de mutation, les chocs de stress, les repères et la pondération du score. Chaque valeur a la forme `{ "valeur": …, "source": "…", "date": "AAAA-MM-JJ" }`. Quand une valeur change, mettre à jour sa source et sa date : le moteur signale les règles datées de plus de six mois. Une valeur propre à un seul dossier va dans le champ `regles` de son `analyse.json`.
+`regles-2l.json` contient les barèmes de dépenses, les paramètres des programmes de financement, les TGA par marché, les écarts de rendement de la règle des prix, les approches de repositionnement, les taux d'indexation, les barèmes de droits de mutation, les chocs de stress, les repères et la pondération du score. Chaque valeur a la forme `{ "valeur": …, "source": "…", "date": "AAAA-MM-JJ" }`. Quand une valeur change, mettre à jour sa source et sa date : le moteur signale les règles datées de plus de six mois. Une valeur propre à un seul dossier va dans le champ `regles` de son `analyse.json`.
 
 ## Tests
 
