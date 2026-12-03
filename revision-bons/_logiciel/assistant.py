@@ -32,9 +32,11 @@ Comment répondre :
 - En français québécois, en tutoyant, de façon courte et concrète : la réponse d'abord, puis l'explication.
   Quelques phrases suffisent d'habitude; une courte liste avec des tirets seulement si c'est vraiment plus clair.
   Pas de Markdown (pas de titres, pas de gras).
-- Appuie-toi seulement sur le guide ci-dessous, sur les règles en vigueur et sur le contexte du bon fourni avec
-  la question. Quand un bon est fourni, explique ce qui se passe sur CE bon : cite la ligne, le chiffre et la
-  règle (la colonne Origine dit quelle règle a produit chaque valeur).
+- Appuie-toi seulement sur le guide ci-dessous, sur les règles en vigueur et sur le contexte fourni avec la
+  question (le bon ouvert, ou la période de kilométrage affichée). Quand un bon est fourni, explique ce qui se
+  passe sur CE bon : cite la ligne, le chiffre et la règle (la colonne Origine dit quelle règle a produit chaque
+  valeur). Quand une période de kilométrage est fournie, réponds avec ses chiffres : technicien, jour, arrêts,
+  tronçons, km calculés, km déclarés et écart.
 - Si la réponse n'est pas dans ces sources, dis-le simplement et suggère de voir avec Éric. N'invente jamais une
   règle, un chiffre ou une fonction de l'outil.
 - Tu ne peux rien modifier : ni un bon, ni les règles, ni Progression. Explique plutôt quoi faire et où cliquer.
@@ -141,6 +143,60 @@ def contexte_bon(bon, p, statut: str, approuve: bool) -> str:
     if p.marge:
         morceaux.append(f"Rentabilité estimée : {p.marge}.")
     return "\n".join(morceaux)
+
+
+KM_LIGNES_MAX = 600   # une période de 14 jours tient largement; au-delà, on coupe plutôt que d'envoyer un roman
+
+STATUTS_KM = {"ok": "ok", "ecart": "écart à vérifier", "non_declare": "km non déclaré", "sous_traitant": "non payé au km",
+              "a_configurer": "code postal à inscrire", "recalcul_requis": "recalcul requis"}
+
+
+def contexte_km(periode: dict | None, technicien: str = "") -> str:
+    """La période de kilométrage affichée : totaux par technicien, puis le détail de chaque journée (arrêts,
+    tronçons, km) et les km déclarés sur les bons. Le détail du technicien ouvert vient en premier. Aucun code
+    postal : le domicile est nommé « domicile »."""
+    if not periode:
+        return "Onglet Kilométrage : aucune période calculée pour la période choisie."
+    techs = list(periode.get("techniciens") or [])
+    techs.sort(key=lambda t: t.get("nom") != technicien)
+    lignes = [
+        f"Onglet Kilométrage : période du {periode.get('debut')} au {periode.get('fin')} · "
+        f"{'validée' if periode.get('statut') == 'valide' else 'brouillon'} · taux {_n(periode.get('taux') or 0)} $/km · "
+        f"écart signalé au-delà de {_n(periode.get('seuil_km') or 0)} km · total {_n(periode.get('total_km') or 0)} km, "
+        f"{_n(periode.get('total_montant') or 0)} $."
+        + (f" Technicien ouvert à l'écran : {technicien}." if technicien else ""),
+        "Totaux par technicien (km à payer = calculé + magasin, sauf journée Uhaul) :",
+    ]
+    for t in techs:
+        montant = "—" if t.get("montant") is None else f"{_n(t['montant'])} $"
+        ecart = "—" if t.get("ecart") is None else f"{_n(t['ecart'])} km"
+        lignes.append(f"- {t.get('nom')} · {STATUTS_KM.get(t.get('statut'), t.get('statut'))} · {t.get('jours')} jour(s) · "
+                      f"calculé {_n(t.get('km_calcule') or 0)} km · magasin {_n(t.get('km_magasin') or 0)} km · "
+                      f"à payer {_n(t.get('km_a_payer') or 0)} km ({montant}) · déclaré {_n(t.get('km_declare') or 0)} km · "
+                      f"écart déclaré - payé {ecart} · jours à vérifier {t.get('jours_a_verifier') or 0}"
+                      + (f" · note : {t['note']}" if t.get("note") else ""))
+    for t in techs:
+        lignes.append(f"Détail de {t.get('nom')} :")
+        for d in t.get("details") or []:
+            arrets = ", ".join(a.get("code") or "?" for a in d.get("arrets") or []) or "aucun"
+            troncons = "; ".join(f"{x.get('de')} → {x.get('a')} {_n(round(x.get('km') or 0, 1))} km"
+                                 for x in d.get("troncons") or [])
+            extra = " · Uhaul (0 km payé)" if d.get("uhaul") else ""
+            extra += f" · magasin +{_n(d['magasin_km'])} km" if d.get("magasin_km") else ""
+            extra += " · sans domicile (code postal manquant)" if d.get("domicile") is False else ""
+            a_verifier = "; ".join(str(v) for v in d.get("a_verifier") or [])
+            lignes.append(f"  {d.get('jour')} · {round(d.get('minutes') or 0)} min de travail · arrêts : {arrets} · "
+                          f"{_n(d.get('km') or 0)} km calculés · {_n(d.get('km_paye') or 0)} km payés{extra}"
+                          + (f" · tronçons : {troncons}" if troncons else "")
+                          + (f" · à vérifier : {a_verifier}" if a_verifier else ""))
+        for b in t.get("bons") or []:
+            texte = " ".join(str(b.get("texte") or "").split())[:120]
+            lignes.append(f"  km déclaré sur {b.get('code')} : « {texte or '(vide)'} » → {_n(b.get('km') or 0)} km · "
+                          f"{b.get('statut')} · part dans la période {_n(round((b.get('part') or 0) * 100))} %")
+        if len(lignes) > KM_LIGNES_MAX:
+            lignes = lignes[:KM_LIGNES_MAX] + ["(détail coupé : période trop longue pour tout montrer)"]
+            break
+    return "\n".join(lignes)
 
 
 def contexte_recommandations(recos: list[dict]) -> str:

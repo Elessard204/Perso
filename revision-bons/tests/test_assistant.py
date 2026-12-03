@@ -119,3 +119,16 @@ def test_rediger_recommandation():
     texte = client.appels[0]["messages"][0]["content"][0]["text"]
     assert "Q" in texte and "R" in texte and "Bon BS-1" in texte
     assert rediger_recommandation(FauxClient(stop="refusal"), CFG, [], "", "") is None
+
+
+def test_contexte_km_sans_periode_et_coupe():
+    from assistant import KM_LIGNES_MAX, contexte_km
+    assert "aucune période calculée" in contexte_km(None)
+    jour = {"jour": "2026-11-02", "minutes": 300, "arrets": [{"code": "AS1"}], "km": 12.0, "km_paye": 12.0,
+            "troncons": [{"de": "domicile", "a": "AS1", "km": 6.0}, {"de": "AS1", "a": "domicile", "km": 6.0}]}
+    tech = {"nom": "Luc", "statut": "ok", "jours": 1, "km_calcule": 12.0, "km_magasin": 0, "km_a_payer": 12.0,
+            "montant": 7.32, "km_declare": 12.0, "ecart": 0.0, "details": [jour] * 2000, "bons": []}
+    texte = contexte_km({"debut": "2026-11-01", "fin": "2026-11-14", "taux": 0.61, "seuil_km": 15,
+                         "techniciens": [tech], "total_km": 12.0, "total_montant": 7.32})
+    assert "domicile → AS1 6 km" in texte and "trop longue" in texte
+    assert len(texte.splitlines()) <= KM_LIGNES_MAX + 1

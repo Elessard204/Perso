@@ -33,7 +33,7 @@ import profil  # noqa: E402
 from facturation import evaluer_rabais  # noqa: E402
 from analyse import (analyser_bon, chemin_cache, doublons_externes, effacer_cache,  # noqa: E402
                      proposition_vers_dict, transports_en_double)
-from assistant import (STATUTS_RECO, contexte_bon, contexte_recommandations, contexte_regles,  # noqa: E402
+from assistant import (STATUTS_RECO, contexte_bon, contexte_km, contexte_recommandations, contexte_regles,  # noqa: E402
                        rediger_recommandation, repondre)
 from claude_client import creer_client  # noqa: E402
 from excel import Gras, ecrire_xlsx  # noqa: E402
@@ -227,7 +227,7 @@ class Application:
             raise ErreurDemande("Clé Claude manquante : l'inscrire dans l'onglet Règles, section Connexions.")
         return creer_client(cle)
 
-    def assistant(self, question, bon_id=None, historique=None) -> dict:
+    def assistant(self, question, bon_id=None, historique=None, km_debut=None, km_technicien="") -> dict:
         """Répond à une question sur l'usage ou les règles. Ne modifie jamais un bon ni les règles."""
         question = str(question or "").strip()
         if not question:
@@ -238,7 +238,7 @@ class Application:
             historique = []
         if not isinstance(historique, list) or not all(isinstance(e, dict) for e in historique):
             raise ErreurDemande("Historique de conversation invalide.")
-        regles, contexte, code = self._contexte_jarvis(bon_id)
+        regles, contexte, code = self._contexte_jarvis(bon_id, km_debut, km_technicien)
         recos = contexte_recommandations(self.liste_recommandations())
         try:
             reponse = repondre(self.client_claude(), self.cfg["claude"], question, historique, regles, contexte, recos)
@@ -247,18 +247,24 @@ class Application:
         except Exception as e:  # réseau, clé refusée, limite d'usage : message clair plutôt qu'une erreur brute
             raise ErreurDemande(f"L'assistant ne répond pas pour l'instant ({type(e).__name__}). Réessayer dans "
                                 "un moment; si ça persiste, vérifier la clé Claude dans Règles, section Connexions.") from e
-        self.questions.inscrire("question", int(bon_id) if code else 0, "", {"question": question, "reponse": reponse,
-                                                                             "code": code})
+        bon = int(bon_id) if code and str(bon_id or "").isdigit() else 0
+        self.questions.inscrire("question", bon, "", {"question": question, "reponse": reponse, "code": code})
         return {"reponse": reponse}
 
-    def _contexte_jarvis(self, bon_id) -> tuple[str, str, str]:
-        """Règles en vigueur, contexte du bon ouvert (s'il est analysé) et son code."""
-        regles = contexte_regles(charger_regles(self.chemin_regles))
+    def _contexte_jarvis(self, bon_id, km_debut=None, km_technicien="") -> tuple[str, str, str]:
+        """Règles en vigueur, puis le contexte de ce qui est à l'écran : le bon ouvert (s'il est analysé), sinon la
+        période de kilométrage affichée. Le troisième élément nomme ce contexte pour l'historique."""
+        r = charger_regles(self.chemin_regles)
+        regles = contexte_regles(r)
         with self.verrou:
             b = self.bons.get(int(bon_id)) if str(bon_id or "").isdigit() else None
             if b and b.get("proposition") and b.get("bon"):
                 p = b["proposition"]
                 return regles, contexte_bon(b["bon"], p, b.get("statut_force") or p.statut, bool(b.get("approuve"))), b["code"]
+        if km_debut:
+            d = self._debut_periode(km_debut)
+            periode = self.km().periode(d, profil.lire_techniciens(), r)
+            return regles, contexte_km(periode, str(km_technicien or "")[:100]), f"Kilométrage {d.isoformat()}"
         return regles, "", ""
 
     # ---------- journal d'améliorations ----------
@@ -275,7 +281,7 @@ class Application:
                                       statut_par=e.get("personne", ""), statut_le=e.get("horodatage", ""))
         return sorted(recos.values(), key=lambda r: r["horodatage"], reverse=True)
 
-    def brouillon_recommandation(self, historique=None, bon_id=None) -> dict:
+    def brouillon_recommandation(self, historique=None, bon_id=None, km_debut=None, km_technicien="") -> dict:
         """Jarvis rédige une recommandation à partir de la conversation; vide s'il n'y a pas de conversation."""
         if historique is None:
             historique = []
@@ -284,7 +290,7 @@ class Application:
         vide = {"titre": "", "probleme": "", "cas": "", "solutions": []}
         if not any(str(e.get("question") or "").strip() for e in historique):
             return vide
-        regles, contexte, code = self._contexte_jarvis(bon_id)
+        regles, contexte, code = self._contexte_jarvis(bon_id, km_debut, km_technicien)
         try:
             brouillon = rediger_recommandation(self.client_claude(), self.cfg["claude"], historique, regles, contexte)
         except ErreurDemande:
@@ -1025,13 +1031,15 @@ def creer_gestionnaire(app: Application):
             elif chemin == "/km/reglages":
                 self.json(app.km_ecrire_reglages(corps))
             elif chemin == "/recommandation/brouillon":
-                self.json(app.brouillon_recommandation(corps.get("historique"), corps.get("bon_id")))
+                self.json(app.brouillon_recommandation(corps.get("historique"), corps.get("bon_id"),
+                                                       corps.get("km_debut"), corps.get("km_technicien", "")))
             elif chemin == "/recommandation":
                 self.json(app.ajouter_recommandation(corps))
             elif chemin == "/recommandation/statut":
                 self.json(app.statut_recommandation(corps.get("id"), corps.get("statut"), corps.get("note", "")))
             elif chemin == "/assistant":
-                self.json(app.assistant(corps.get("question"), corps.get("bon_id"), corps.get("historique")))
+                self.json(app.assistant(corps.get("question"), corps.get("bon_id"), corps.get("historique"),
+                                        corps.get("km_debut"), corps.get("km_technicien", "")))
             elif m := re.fullmatch(r"/bon/(\d+)/modifier", chemin):
                 self.json(app.modifier(int(m.group(1)), corps.get("champ", ""), corps.get("valeur", "")))
             else:

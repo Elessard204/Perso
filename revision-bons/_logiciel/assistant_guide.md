@@ -35,7 +35,12 @@ Progression sans approbation. Les feuilles de temps (paie) ne sont jamais modifi
   barrée; pour la garder, lui redonner une quantité dans la fiche.
 - Onglet Kilométrage : km à payer de chaque technicien par période de paie (domicile, immeubles visités dans
   l'ordre, retour), à côté du km déclaré, avec l'écart signalé au-delà du seuil. Ajuster au besoin (arrêts au
-  magasin, Uhaul), « Valider la période », puis « Exporter Excel » pour la paie.
+  magasin, Uhaul), « Valider la période », puis « Exporter Excel » pour la paie. Jarvis ouvert depuis cet
+  onglet reçoit la période affichée : totaux par technicien, et pour chaque journée les arrêts (bons visités),
+  les tronçons et leurs km, les km payés, les ajustements et les points à vérifier, puis les km déclarés sur
+  chaque bon. Le technicien ouvert à l'écran vient en premier. Les km viennent de Google Maps : distance
+  routière en voiture de l'itinéraire proposé par Google, sans tenir compte du trafic, entre le domicile et les
+  immeubles visités (adresses de Progression), dans l'ordre des entrées de temps.
 - Onglet Règles : toutes les règles et tous les garde-fous, réglables. Section Connexions : les clés API
   (Progression, Claude, Google Maps), gardées dans le profil Windows de la personne. Chaque personne qui utilise
   l'outil sur son poste doit inscrire les clés une fois.
@@ -43,7 +48,8 @@ Progression sans approbation. Les feuilles de temps (paie) ne sont jamais modifi
   recommandation, et un export Excel pour les rencontres de revue.
 - Onglet Historique : bons approuvés et écrits (qui, quand), relevé des rabais, questions posées à Jarvis.
 - Jarvis (bouton en haut à droite, et « Pourquoi ? » à côté de chaque alerte d'une fiche) : l'assistant de
-  l'outil. Il explique les règles et ce qui se passe sur le bon ouvert, et aide à trouver des améliorations.
+  l'outil. Il explique les règles et ce qui se passe sur le bon ouvert (ou sur la période de kilométrage
+  affichée), et aide à trouver des améliorations.
   Il ne modifie rien.
 
 ## Règles de facturation

@@ -643,3 +643,29 @@ def test_essai_sandbox_branche_sur_la_copie_de_test(tmp_path, monkeypatch):
     assert "sandbox" not in reel.cfg["progression"]["base"] and reel.etat()["mode_reel_permis"] is False
     assert Application(LOGICIEL, demo=False, personne="hugo").donnees == LOGICIEL
     assert Application(LOGICIEL, demo=False, personne="hugo", sandbox=True).donnees == LOGICIEL / "sandbox"
+
+
+def test_jarvis_recoit_la_periode_de_kilometrage(km_site, monkeypatch):
+    # Rencontre du 3 décembre : depuis l'onglet Kilométrage, Jarvis disait ne pas voir les trajets.
+    import interface
+    calculer_km(km_site)
+    recu = {}
+
+    def faux_repondre(client, cfg, question, historique, regles, contexte, recos=""):
+        recu["contexte"] = contexte
+        return "Réponse sur le kilométrage."
+    monkeypatch.setattr(interface, "repondre", faux_repondre)
+    code, r = km_site("/assistant", {"question": "Pourquoi un écart pour Max ?", "km_debut": DEBUT_KM,
+                                     "km_technicien": "Max Roy"})
+    assert code == 200 and r["reponse"] == "Réponse sur le kilométrage."
+    c = recu["contexte"]
+    assert "Onglet Kilométrage : période du 2026-10-25" in c and "Technicien ouvert à l'écran : Max Roy" in c
+    assert c.index("Détail de Max Roy") < c.index("Détail de Luc Tremblay")   # le technicien ouvert d'abord
+    assert "domicile →" in c and "km calculés" in c
+    assert "H2B" not in c.upper() and "H1A" not in c.upper()                 # jamais de code postal
+    _, h = km_site("/historique")
+    assert h["questions"][0]["details"]["code"] == f"Kilométrage {DEBUT_KM}"
+    # Une période jamais calculée le dit.
+    assert km_site("/assistant", {"question": "?", "km_debut": "2026-10-11"})[0] == 200
+    assert "aucune période calculée" in recu["contexte"]
+    assert km_site("/assistant", {"question": "?", "km_debut": "2026-10-26"})[0] == 400   # pas un début de période

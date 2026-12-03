@@ -1111,6 +1111,13 @@ async function chargerHistorique() {
 // ---------- assistant ----------
 let conversation = [];
 function bonOuvert() { return $("fiche").open && ficheDetail ? { id: ficheId, code: ficheDetail.liste.code } : null; }
+// Ce que Jarvis reçoit avec la question : le bon ouvert, sinon la période de kilométrage affichée.
+function contexteJarvis() {
+  const b = bonOuvert();
+  if (b) return { bon_id: b.id };
+  if (!$("vue-kilometrage").hidden && kmDebut) return { bon_id: null, km_debut: kmDebut, km_technicien: kmOuvert };
+  return { bon_id: null };
+}
 function afficherConversation(enAttente) {
   const bulles = conversation.map(e => `<div class="bulle question">${echapper(e.question)}</div>`
     + (e.reponse ? `<div class="bulle reponse">${echapper(e.reponse)}</div>` : ""));
@@ -1131,7 +1138,7 @@ async function ouvrirFormulaireReco() {
   if (!historique.length) { if (b) $("reco-cas").value = `Bon ${b.code}`; $("reco-titre").focus(); return; }
   $("enregistrer-reco").disabled = true; message("message-reco", "Jarvis rédige la recommandation à partir de la conversation…", true);
   try {
-    const r = await api("/recommandation/brouillon", { historique, bon_id: b ? b.id : null });
+    const r = await api("/recommandation/brouillon", { historique, ...contexteJarvis() });
     $("reco-titre").value = r.titre; $("reco-probleme").value = r.probleme; $("reco-cas").value = r.cas;
     $("reco-solutions").value = (r.solutions || []).join("\n"); message("message-reco", "");
   } catch (e) { message("message-reco", e.message); }
@@ -1154,7 +1161,9 @@ $("reco-formulaire").addEventListener("submit", async ev => {
 });
 function ouvrirAssistant(question) {
   const b = bonOuvert();
+  const km = contexteJarvis().km_debut ? (kmPeriodes.find(p => p.debut === kmDebut) || {}).libelle || kmDebut : "";
   $("assistant-contexte").textContent = b ? `Contexte : bon ${b.code} (ses lignes, ses alertes et son temps inscrit).`
+    : km ? `Contexte : kilométrage de la période ${km}${kmOuvert ? ", " + kmOuvert + " en premier" : ""} (trajets, km calculés et déclarés).`
     : "Contexte : aucun bon ouvert. Pour une question sur un bon, ouvrez sa fiche puis « Demander à Jarvis ».";
   montrerFormulaireReco(false); afficherConversation(false); message("message-assistant", "");
   if (!$("assistant").open) $("assistant").showModal();
@@ -1168,7 +1177,7 @@ async function envoyerQuestion() {
   conversation.push(echange); $("assistant-question").value = ""; $("envoyer-question").disabled = true;
   message("message-assistant", ""); afficherConversation(true);
   try {
-    echange.reponse = (await api("/assistant", { question, bon_id: b ? b.id : null, historique })).reponse;
+    echange.reponse = (await api("/assistant", { question, historique, ...contexteJarvis() })).reponse;
   } catch (e) {
     conversation.pop(); $("assistant-question").value = question; message("message-assistant", e.message);
   } finally { $("envoyer-question").disabled = false; afficherConversation(false); $("assistant-question").focus(); }
